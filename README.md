@@ -1,8 +1,8 @@
-# Controle de Demandas
+# Wolf Pro · Controle de Demandas
 
 App simples, bonito e rápido para controlar as demandas da agência: quem faz o quê, para qual cliente e até quando.
 
-**Sem instalação, sem servidor, sem login.** É só abrir o `index.html` ou publicar no GitHub Pages.
+**Sem instalação e sem servidor.** É só abrir o `index.html` ou publicar no GitHub Pages. O acesso é protegido por usuário e senha.
 
 ---
 
@@ -21,9 +21,9 @@ App simples, bonito e rápido para controlar as demandas da agência: quem faz o
 
 ## Como usar
 
-1. Abra o `index.html` no navegador (duplo clique).
-2. Na primeira vez aparecem dados de exemplo. Para começar do zero, vá em **Configurações → Dados → Apagar tudo**.
-3. Cadastre seus clientes e sua equipe em **Configurações**.
+1. Abra o `index.html` no navegador (duplo clique) ou o link do GitHub Pages.
+2. Entre com o usuário e a senha da Wolf Pro.
+3. Os clientes da Wolf Pro já vêm cadastrados. Cadastre a equipe em **Configurações → Equipe**.
 4. Crie demandas pelo botão **Nova demanda**, pela tecla `N` ou pelo **+ Adicionar** no fim de cada coluna.
 
 ### Atalhos
@@ -42,6 +42,25 @@ App simples, bonito e rápido para controlar as demandas da agência: quem faz o
 2. Em **Source**, escolha **Deploy from a branch**. Em **Branch**, selecione `main` e a pasta `/ (root)`, depois clique em **Save**.
 3. Em 1 ou 2 minutos o app fica disponível em `https://wolfprofissional.github.io/controle-de-demandas/`.
 
+## Acesso (login)
+
+A senha **não fica escrita no código**. O app guarda apenas um hash PBKDF2 (310 mil iterações, irreversível) de "usuário + senha" e compara com o que é digitado.
+
+- **Manter conectado** guarda o acesso naquele computador. Sem marcar, o acesso vale até fechar a aba.
+- **Sair** fica na barra lateral.
+
+> Importante: como o app roda inteiro no navegador, esse login serve como uma porta de entrada, não como um cofre. Para proteção de verdade, com dados compartilhados entre a equipe, o próximo passo é usar um backend com autenticação (por exemplo, Supabase).
+
+### Trocar usuário ou senha
+
+Com o Node.js instalado, rode no terminal (troque `USUARIO` e `SENHA`):
+
+```bash
+node -e "const c=require('crypto');const s=c.randomBytes(16).toString('hex');console.log('salt:',s);console.log('hash:',c.pbkdf2Sync(process.argv[1]+'\\n'+process.argv[2],Buffer.from(s,'hex'),310000,32,'sha256').toString('hex'))" 'USUARIO' 'SENHA'
+```
+
+Depois cole o `salt` e o `hash` em `AUTH`, no início do `app.js`, e cole o mesmo `hash` no `<head>` do `index.html`.
+
 ## Onde ficam os dados? (importante)
 
 Os dados ficam salvos **no navegador de quem usa** (localStorage). Isso quer dizer que:
@@ -56,7 +75,8 @@ Por isso, use **Configurações → Dados → Exportar backup** de vez em quando
 ## Estrutura
 
 ```
-index.html   → estrutura da página
+index.html   → estrutura da página (inclui a tela de login)
+assets/      → logo e ícone da Wolf Pro
 styles.css   → visual (tema claro e escuro)
 app.js       → lógica: dados, quadro, lista, calendário, edição, configurações
 PROMPT.md    → o prompt usado para criar o app (reutilize para evoluir)

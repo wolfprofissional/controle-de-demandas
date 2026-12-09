@@ -8,7 +8,22 @@
   /* ---------------------------------------------------------
      1. CONSTANTES
      --------------------------------------------------------- */
-  const STORAGE_KEY = 'demandas:v1';
+  const STORAGE_KEY = 'wolfpro-demandas:v1';
+
+  // Acesso: a senha NÃO fica no código. Guardamos só o hash PBKDF2 (irreversível) de "usuário + senha".
+  // Para trocar o acesso, gere um novo hash (veja o README) e atualize AUTH aqui e no <head> do index.html.
+  const AUTH = {
+    key: 'wolfpro-auth',
+    salt: '240fce3934f5bed9d502f0bb680f40e9',
+    iterations: 310000,
+    hash: 'f45a520ba4d4081ae975b2d8c9473dbe679414c3d7a08c062d2e595dbebdaeea',
+  };
+
+  const DEFAULT_CLIENTS = [
+    'MR Inox', 'Cativar Odontopediatria', 'Dra Adria Luiza', 'Dra Greici Pereira', 'Dra Letícia Furbino',
+    'Lumor Piscinas', 'Paula Campos', 'Lajes Fortes', 'Corretor Fernando', 'Nutri Bolos', 'Dra. Géssica Carneiro',
+    'Mundo das Fossas', 'Fossas BH', 'Manual das Fossas', 'Jr Tec', 'Indústrias Linea',
+  ];
 
   const STATUSES = [
     { id: 'todo', label: 'A fazer', color: '#9a9aa1' },
@@ -162,42 +177,12 @@
     catch (e) { toast('Não foi possível salvar no navegador'); }
   }
 
+  function defaultClients() {
+    return DEFAULT_CLIENTS.map((name, i) => ({ id: uid(), name, color: PALETTE[i % PALETTE.length] }));
+  }
+
   function sampleData() {
-    const t = todayStr();
-    const clients = [
-      { id: 'c1', name: 'Padaria Pão Dourado', color: '#e2a336' },
-      { id: 'c2', name: 'Clínica Sorriso', color: '#3e8ae6' },
-      { id: 'c3', name: 'Construtora Horizonte', color: '#30a46c' },
-      { id: 'c4', name: 'Imobiliária Lar', color: '#8e4ec6' },
-    ];
-    const members = [
-      { id: 'm1', name: 'Maria' },
-      { id: 'm2', name: 'João Silva' },
-      { id: 'm3', name: 'Carla Souza' },
-    ];
-    const now = new Date().toISOString();
-    const d = (o) => ({
-      id: uid(), desc: '', type: 'social', assignee: '', due: '', priority: 'media',
-      status: 'todo', checklist: [], repeat: 'none', createdAt: now, completedAt: null, order: 0, ...o,
-    });
-    const cl = (...items) => items.map(([text, done]) => ({ id: uid(), text, done: !!done }));
-    const demands = [
-      d({ title: 'Calendário de posts de janeiro', clientId: 'c1', assignee: 'm1', due: addDays(t, 3), priority: 'alta', order: 0,
-          desc: 'Planejar 12 posts + 4 reels. Incluir datas comemorativas e lançamento do panetone.',
-          checklist: cl(['Levantar datas comemorativas', true], ['Definir pilares de conteúdo', true], ['Escrever legendas'], ['Enviar para aprovação']) }),
-      d({ title: 'Relatório semanal de tráfego', clientId: 'c3', assignee: 'm2', due: t, type: 'trafego', priority: 'alta', repeat: 'weekly', order: 1,
-          desc: 'CPL, CTR e leads da semana. Comparar com a semana anterior.' }),
-      d({ title: 'Ajustar público da campanha de leads', clientId: 'c4', assignee: 'm2', due: addDays(t, -2), type: 'trafego', priority: 'urgente', order: 2 }),
-      d({ title: 'Roteiro de 3 reels sobre clareamento', clientId: 'c2', assignee: 'm3', due: addDays(t, 5), order: 3 }),
-      d({ title: 'Landing page do lançamento', clientId: 'c3', assignee: 'm1', due: addDays(t, 8), type: 'site', status: 'doing', priority: 'alta', order: 0,
-          checklist: cl(['Wireframe', true], ['Textos', true], ['Layout'], ['Formulário integrado'], ['Publicar']) }),
-      d({ title: 'Criativos para anúncio de Natal', clientId: 'c1', assignee: 'm3', due: addDays(t, 1), type: 'design', status: 'doing', order: 1 }),
-      d({ title: 'Carrossel "5 dicas para comprar seu imóvel"', clientId: 'c4', assignee: 'm1', due: addDays(t, 2), status: 'review', order: 0 }),
-      d({ title: 'Logo da campanha de verão', clientId: 'c2', assignee: 'm3', due: addDays(t, -1), type: 'design', status: 'review', priority: 'alta', order: 1 }),
-      d({ title: 'Configurar pixel no site', clientId: 'c2', assignee: 'm2', due: addDays(t, -3), type: 'trafego', status: 'done', completedAt: new Date(Date.now() - 86400000).toISOString(), order: 0 }),
-      d({ title: 'Posts da semana agendados', clientId: 'c1', assignee: 'm1', due: addDays(t, -1), status: 'done', completedAt: new Date(Date.now() - 2 * 86400000).toISOString(), order: 1 }),
-    ];
-    return { demands, clients, members, settings: { theme: 'light', view: 'board' } };
+    return { demands: [], clients: defaultClients(), members: [], settings: { theme: 'light', view: 'board' } };
   }
 
   /* ---------------------------------------------------------
@@ -948,8 +933,8 @@
           </div>
           <div class="data-card">
             <span class="stat-icon" style="background:var(--amber-soft);color:var(--amber)">${ico('sparkle')}</span>
-            <div><strong>Dados de exemplo</strong><span>Recarrega os exemplos para testar.</span></div>
-            <button class="btn sm" data-action="load-sample">Carregar</button>
+            <div><strong>Clientes padrão</strong><span>Readiciona os clientes da Wolf Pro que estiverem faltando.</span></div>
+            <button class="btn sm" data-action="restore-clients">Restaurar</button>
           </div>
           <div class="data-card">
             <span class="stat-icon" style="background:var(--red-soft);color:var(--red)">${ico('trash')}</span>
@@ -1115,12 +1100,14 @@
     },
     export: () => exportData(),
     import: () => $('#importInput').click(),
-    'load-sample': () => {
-      if (!confirm('Isso substitui os dados atuais pelos exemplos. Continuar?')) return;
-      const theme = state.settings.theme;
-      state = sampleData(); state.settings.theme = theme;
-      save(); renderSettings(); render(); toast('Exemplos carregados');
+    'restore-clients': () => {
+      const have = new Set(state.clients.map((c) => c.name.trim().toLowerCase()));
+      const missing = DEFAULT_CLIENTS.filter((n) => !have.has(n.toLowerCase()));
+      missing.forEach((name) => state.clients.push({ id: uid(), name, color: PALETTE[state.clients.length % PALETTE.length] }));
+      save(); renderSettings(); render();
+      toast(missing.length ? `${missing.length} cliente(s) restaurado(s)` : 'Todos os clientes padrão já estão na lista');
     },
+    logout: () => logout(),
     reset: () => {
       if (!confirm('Apagar TODAS as demandas, clientes e equipe? Esta ação não pode ser desfeita.')) return;
       state = { demands: [], clients: [], members: [], settings: state.settings };
@@ -1192,6 +1179,7 @@
 
   // atalhos de teclado
   document.addEventListener('keydown', (e) => {
+    if (isLocked()) return;
     const typing = e.target.closest('input, textarea, select, [contenteditable]');
     if (e.key === 'Escape') {
       if (settingsEl.classList.contains('open')) return closeSettings();
@@ -1219,9 +1207,72 @@
   setInterval(() => { if (todayStr() !== lastDay) { lastDay = todayStr(); render(); } }, 60000);
 
   /* ---------------------------------------------------------
-     16. INÍCIO
+     16. LOGIN
+     --------------------------------------------------------- */
+  const isLocked = () => document.documentElement.classList.contains('locked');
+
+  async function deriveHash(user, pass) {
+    const enc = new TextEncoder();
+    const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const saltBytes = new Uint8Array(AUTH.salt.match(/../g).map((h) => parseInt(h, 16)));
+    const key = await crypto.subtle.importKey('raw', enc.encode(`${user}\n${pass}`), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: saltBytes, iterations: AUTH.iterations, hash: 'SHA-256' }, key, 256);
+    return hex(bits);
+  }
+
+  function setupLogin() {
+    const form = $('#loginForm');
+    const err = $('#loginError');
+    const btn = $('#loginBtn');
+
+    $('#togglePass').addEventListener('click', () => {
+      const p = $('#loginPass');
+      p.type = p.type === 'password' ? 'text' : 'password';
+      $('#togglePass').title = p.type === 'password' ? 'Mostrar senha' : 'Ocultar senha';
+      p.focus();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      btn.disabled = true; btn.textContent = 'Entrando…';
+      try {
+        if (!window.crypto?.subtle) throw new Error('crypto');
+        const h = await deriveHash($('#loginUser').value.trim(), $('#loginPass').value);
+        if (h !== AUTH.hash) {
+          err.textContent = 'Usuário ou senha incorretos.';
+          form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+          $('#loginPass').select();
+          return;
+        }
+        (($('#loginRemember').checked) ? localStorage : sessionStorage).setItem(AUTH.key, h);
+        $('#loginPass').value = '';
+        document.documentElement.classList.remove('locked');
+        render();
+      } catch (ex) {
+        err.textContent = 'Não foi possível verificar o acesso neste navegador. Abra pelo link do site (https).';
+      } finally {
+        btn.disabled = false; btn.textContent = 'Entrar';
+      }
+    });
+
+    if (isLocked()) setTimeout(() => $('#loginUser').focus(), 50);
+  }
+
+  function logout() {
+    try { localStorage.removeItem(AUTH.key); sessionStorage.removeItem(AUTH.key); } catch (e) {}
+    closeDrawer(); closeSidebar();
+    settingsEl.classList.remove('open');
+    document.documentElement.classList.add('locked');
+    $('#loginUser').value = '';
+    setTimeout(() => $('#loginUser').focus(), 50);
+  }
+
+  /* ---------------------------------------------------------
+     17. INÍCIO
      --------------------------------------------------------- */
   applyTheme();
+  setupLogin();
   setupDragAndDrop();
   save();
   render();

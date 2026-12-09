@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Demandas</title>
+  <title>Wolf Pro · Demandas</title>
   <meta name="description" content="Controle de demandas simples, bonito e rápido para agências." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%235B5BD6'/><path d='M10 16.5l4 4 8-9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -11,23 +11,57 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script>
-    // aplica o tema antes de pintar a tela (evita "piscar")
+    // antes de pintar a tela: aplica o tema e verifica se já está logado (evita "piscar")
     try {
-      const s = JSON.parse(localStorage.getItem('demandas:v1') || '{}');
+      const s = JSON.parse(localStorage.getItem('wolfpro-demandas:v1') || '{}');
       if (s.settings && s.settings.theme === 'dark') document.documentElement.dataset.theme = 'dark';
     } catch (e) {}
+    try {
+      const t = sessionStorage.getItem('wolfpro-auth') || localStorage.getItem('wolfpro-auth');
+      if (t !== 'f45a520ba4d4081ae975b2d8c9473dbe679414c3d7a08c062d2e595dbebdaeea') document.documentElement.classList.add('locked');
+    } catch (e) { document.documentElement.classList.add('locked'); }
   </script>
 </head>
 <body>
+  <!-- ========== LOGIN ========== -->
+  <section class="login" id="login" aria-label="Entrar">
+    <form class="login-card" id="loginForm" autocomplete="on">
+      <a class="login-logo" href="https://www.instagram.com/wolfpro_/" target="_blank" rel="noopener noreferrer" title="Wolf Pro no Instagram">
+        <img src="assets/logo-wolfpro.png" alt="Wolf Pro" />
+      </a>
+      <h1>Controle de demandas</h1>
+      <p class="login-sub">Entre para acessar as demandas da Wolf Pro.</p>
+
+      <label class="field">
+        <span>Usuário</span>
+        <input id="loginUser" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required />
+      </label>
+      <label class="field">
+        <span>Senha</span>
+        <div class="pass-wrap">
+          <input id="loginPass" name="password" type="password" autocomplete="current-password" required />
+          <button type="button" class="icon-btn sm" id="togglePass" title="Mostrar senha">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </label>
+      <label class="remember"><input type="checkbox" id="loginRemember" checked /> Manter conectado neste computador</label>
+      <p class="login-error" id="loginError" role="alert"></p>
+      <button class="btn primary login-btn" type="submit" id="loginBtn">Entrar</button>
+    </form>
+    <p class="login-foot"><a href="https://www.instagram.com/wolfpro_/" target="_blank" rel="noopener noreferrer">@wolfpro_</a></p>
+  </section>
+
   <div class="app">
     <!-- ========== BARRA LATERAL ========== -->
     <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-logo">
-          <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M10 16.5l4 4 8-9" stroke="white" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </div>
-        <span class="brand-name">Demandas</span>
-      </div>
+      <a class="brand" href="https://www.instagram.com/wolfpro_/" target="_blank" rel="noopener noreferrer" title="Wolf Pro no Instagram">
+        <img class="brand-logo-img" src="assets/logo-wolfpro.png" alt="" />
+        <span class="brand-text">
+          <span class="brand-name">Wolf Pro</span>
+          <span class="brand-sub">Controle de demandas</span>
+        </span>
+      </a>
 
       <nav class="nav" id="viewNav">
         <button class="nav-item" data-view="board">
@@ -63,6 +97,10 @@
         <button class="nav-item" data-action="open-settings" data-tab="clients">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
           Configurações
+        </button>
+        <button class="nav-item" data-action="logout">
+          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          Sair
         </button>
       </div>
     </aside>

@@ -80,6 +80,15 @@ Clicar em um indicador filtra as demandas.
 - Dados de exemplo na primeira abertura (clientes, equipe e demandas fictícias) para o app já nascer "vivo",
   com opção de apagar tudo.
 
+## Atualização 1: identidade Wolf Pro e acesso
+
+- **Marca:** logo da Wolf Pro na barra lateral e na tela de login, com o nome "Wolf Pro" levando ao Instagram (@wolfpro_). A logo fica clara no modo escuro.
+- **Clientes já cadastrados:** MR Inox, Cativar Odontopediatria, Dra Adria Luiza, Dra Greici Pereira, Dra Letícia Furbino,
+  Lumor Piscinas, Paula Campos, Lajes Fortes, Corretor Fernando, Nutri Bolos, Dra. Géssica Carneiro, Mundo das Fossas,
+  Fossas BH, Manual das Fossas, Jr Tec e Indústrias Linea. Sem demandas de exemplo.
+- **Login:** tela de entrada com usuário e senha, "manter conectado" e botão "Sair". A senha nunca aparece no código:
+  só um hash PBKDF2 irreversível.
+
 ## Critérios de qualidade
 
 - Abre e funciona com duplo clique no `index.html`, sem console errors.
