@@ -143,7 +143,26 @@
   const fmtDateTime = (iso) =>
     new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 
+  const fmtLong = (s) => {
+    const t = parseDate(s).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+  const relDay = (s) => {
+    const n = diffDays(s, todayStr());
+    if (n === 0) return 'Hoje';
+    if (n === 1) return 'Amanhã';
+    if (n === -1) return 'Ontem';
+    return n > 0 ? `Em ${n} dias` : `Há ${-n} dias`;
+  };
   const isMoneyType = (type) => type === 'pagar' || type === 'receber';
+  const moneySums = (list) => list.reduce((acc, d) => {
+    const v = Number(d.amount);
+    if (isMoneyType(d.type) && isFinite(v) && d.amount !== '') {
+      acc[d.type] += v;
+      if (isDone(d)) acc[d.type + 'Done'] += v;
+    }
+    return acc;
+  }, { receber: 0, pagar: 0, receberDone: 0, pagarDone: 0 });
   const fmtMoney = (v) => {
     const n = Number(v);
     if (v === '' || v == null || !isFinite(n)) return '';
@@ -173,9 +192,21 @@
   /* ---------------------------------------------------------
      3. ESTADO + PERSISTÊNCIA
      --------------------------------------------------------- */
+  function emptyFilters() {
+    return { search: '', client: '', assignee: '', type: '', priority: '', due: '', quick: '' };
+  }
+  const DUE_FILTERS = [
+    { id: 'today', label: 'Hoje' },
+    { id: 'tomorrow', label: 'Amanhã' },
+    { id: 'week', label: 'Próximos 7 dias' },
+    { id: 'month', label: 'Este mês' },
+    { id: 'overdue', label: 'Atrasadas' },
+    { id: 'nodue', label: 'Sem prazo' },
+  ];
+
   let state = load();
   const ui = {
-    filters: { search: '', client: '', assignee: '', type: '', priority: '', quick: '' },
+    filters: emptyFilters(),
     quickAdd: null,           // id do status com "adicionar rápido" aberto
     calMonth: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(),
     listSort: { key: 'due', dir: 1 },
@@ -238,6 +269,7 @@
   }
 
   function normalize(s) {
+    if (s.settings && !s.settings.todayIntro) { s.settings.view = 'today'; s.settings.todayIntro = true; }
     return {
       demands: Array.isArray(s.demands) ? s.demands : [],
       clients: Array.isArray(s.clients) ? s.clients : [],
@@ -257,7 +289,7 @@
   }
 
   function sampleData() {
-    return { demands: [], clients: defaultClients(), members: [], settings: { theme: 'light', view: 'board' } };
+    return { demands: [], clients: defaultClients(), members: [], settings: { theme: 'light', view: 'today', todayIntro: true } };
   }
 
   /* ---------------------------------------------------------
@@ -354,6 +386,16 @@
         const hay = `${d.title} ${d.desc} ${clientOf(d.clientId)?.name || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
+      if (f.due) {
+        const t = todayStr();
+        if (f.due === 'nodue') { if (d.due) return false; }
+        else if (!d.due) return false;
+        else if (f.due === 'today' && d.due !== t) return false;
+        else if (f.due === 'tomorrow' && d.due !== addDays(t, 1)) return false;
+        else if (f.due === 'week' && (d.due < t || d.due > addDays(t, 7))) return false;
+        else if (f.due === 'month' && d.due.slice(0, 7) !== t.slice(0, 7)) return false;
+        else if (f.due === 'overdue' && !isOverdue(d)) return false;
+      }
       if (!ignoreQuick && f.quick) {
         if (f.quick === 'overdue' && !isOverdue(d)) return false;
         if (f.quick === 'today' && !isToday(d)) return false;
@@ -374,14 +416,19 @@
     renderStats();
     renderFilters();
     renderView();
+    if (ui.drawer?.mode === 'day') renderDrawer();
   }
 
   function renderHeader() {
-    const titles = { board: 'Quadro', list: 'Lista', calendar: 'Calendário' };
+    const titles = { today: 'Hoje', board: 'Quadro', list: 'Lista', calendar: 'Calendário' };
     $('#pageTitle').textContent = titles[state.settings.view];
     const sub = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     $('#pageSub').textContent = sub.charAt(0).toUpperCase() + sub.slice(1);
     $$('#viewNav .nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === state.settings.view));
+    const pend = state.demands.filter((d) => isToday(d) || isOverdue(d)).length;
+    const badge = $('#todayBadge');
+    badge.textContent = pend || '';
+    badge.classList.toggle('late', state.demands.some(isOverdue));
     $('.theme-label').textContent = state.settings.theme === 'dark' ? 'Modo claro' : 'Modo escuro';
   }
 
@@ -445,13 +492,15 @@
       pill('assignee', 'Responsável', state.members) +
       pill('type', 'Tipo', TYPES) +
       pill('priority', 'Prioridade', PRIORITIES) +
+      pill('due', 'Prazo', DUE_FILTERS) +
       chips.join('') +
       (hasFilters() ? `<button class="clear-filters" data-action="clear-filters">Limpar filtros</button>` : '');
   }
 
   function renderView() {
     const v = state.settings.view;
-    if (v === 'list') renderList();
+    if (v === 'today') renderToday();
+    else if (v === 'list') renderList();
     else if (v === 'calendar') renderCalendar();
     else renderBoard();
   }
@@ -519,6 +568,90 @@
           ${avatar(d.assignee)}
         </div>
       </article>`;
+  }
+
+  /* ---------------------------------------------------------
+     7b. LINHA DE DEMANDA (usada em "Hoje" e no painel do dia)
+     --------------------------------------------------------- */
+  function rowHTML(d, { showDue = false } = {}) {
+    const s = statusOf(d.status), t = typeOf(d.type);
+    return `
+      <div class="drow ${isDone(d) ? 'done' : ''}" data-action="open" data-id="${esc(d.id)}">
+        <button class="check ${isDone(d) ? 'on' : ''}" data-action="toggle-done" data-id="${esc(d.id)}" title="${isDone(d) ? 'Reabrir' : 'Concluir'}">${isDone(d) ? ico('check') : ''}</button>
+        <div class="drow-main">
+          <div class="drow-title">${priorityFlag(d)}${esc(d.title)}</div>
+          <div class="drow-meta">
+            ${clientTag(d.clientId)}
+            ${showDue ? dueMeta(d) : ''}
+            ${amountMeta(d)}
+            ${checklistMeta(d)}
+            ${d.repeat && d.repeat !== 'none' ? `<span class="meta" title="Recorrente">${ico('repeat')}</span>` : ''}
+            ${t ? `<span class="meta" title="${esc(t.label)}">${ico(t.icon)}</span>` : ''}
+          </div>
+        </div>
+        <span class="badge drow-status" style="color:${s.color};background:${hexToRgba(s.color, 0.13)}">${s.label}</span>
+        ${avatar(d.assignee)}
+      </div>`;
+  }
+
+  function moneyLine(list) {
+    const m = moneySums(list);
+    const parts = [];
+    if (m.receber) parts.push(`<span class="money-pill rec">${ico('receber')} A receber ${fmtMoney(m.receber)}${m.receberDone ? ` <em>· ${fmtMoney(m.receberDone)} recebido</em>` : ''}</span>`);
+    if (m.pagar) parts.push(`<span class="money-pill pag">${ico('pagar')} A pagar ${fmtMoney(m.pagar)}${m.pagarDone ? ` <em>· ${fmtMoney(m.pagarDone)} pago</em>` : ''}</span>`);
+    return parts.join('');
+  }
+
+  const sortForDay = (a, b) =>
+    isDone(a) - isDone(b) || prioOf(a.priority).rank - prioOf(b.priority).rank || (a.due || '').localeCompare(b.due || '');
+
+  /* ---------------------------------------------------------
+     7c. RENDER — HOJE
+     --------------------------------------------------------- */
+  function renderToday() {
+    const t = todayStr(), tm = addDays(t, 1), wk = addDays(t, 7);
+    const all = applyFilters(state.demands);
+    const open = all.filter((d) => !isDone(d));
+    const overdue = open.filter(isOverdue).sort((a, b) => a.due.localeCompare(b.due));
+    const today = all.filter((d) => d.due === t && (!isDone(d) || (d.completedAt || '').slice(0, 10) === t)).sort(sortForDay);
+    const tomorrow = open.filter((d) => d.due === tm).sort(sortForDay);
+    const next = open.filter((d) => d.due > tm && d.due <= wk).sort((a, b) => a.due.localeCompare(b.due) || sortForDay(a, b));
+    const noDue = open.filter((d) => !d.due).sort(sortForDay);
+    const doneToday = all.filter((d) => isDone(d) && (d.completedAt || '').slice(0, 10) === t && d.due !== t);
+
+    const todayOpen = today.filter((d) => !isDone(d)).length;
+    const section = (cls, title, sub, list, opts = {}) => `
+      <section class="day-section ${cls}">
+        <header class="day-section-head">
+          <h3>${title}</h3><span class="count">${list.length}</span>
+          ${sub ? `<span class="day-section-sub">${sub}</span>` : ''}
+          <span class="money-line">${moneyLine(list)}</span>
+        </header>
+        <div class="day-list">
+          ${list.length ? list.map((d) => rowHTML(d, opts)).join('') : `<div class="day-empty">${opts.empty || 'Nada por aqui.'}</div>`}
+          ${opts.add ? `<label class="day-add">${ico('plus')}<input type="text" data-day-add="${t}" placeholder="Adicionar demanda para hoje e Enter…" maxlength="200" /></label>` : ''}
+        </div>
+      </section>`;
+
+    const greet = (() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; })();
+    const summary = overdue.length || todayOpen
+      ? `Você tem <strong>${todayOpen}</strong> demanda${todayOpen === 1 ? '' : 's'} para hoje${overdue.length ? ` e <strong class="red">${overdue.length}</strong> atrasada${overdue.length === 1 ? '' : 's'}` : ''}.`
+      : 'Nada pendente para hoje. Aproveite! ✨';
+
+    $('#view').innerHTML = `
+      <div class="today-view">
+        <div class="today-hero">
+          <div><h2>${greet}!</h2><p>${summary}</p></div>
+          <button class="btn" data-action="open-day" data-date="${t}">${ico('calendar')} Ver dia completo</button>
+        </div>
+        ${overdue.length ? section('overdue', `${ico('alert')} Atrasadas`, '', overdue, { showDue: true }) : ''}
+        ${section('is-today', 'Hoje', fmtLong(t), today, { add: true, empty: 'Nenhuma demanda para hoje.' })}
+        ${section('', 'Amanhã', fmtLong(tm), tomorrow, { empty: 'Nada para amanhã.' })}
+        ${section('', 'Próximos 7 dias', '', next, { showDue: true, empty: 'Semana tranquila.' })}
+        ${noDue.length ? `<details class="day-details"><summary>Sem prazo <span class="count">${noDue.length}</span></summary><div class="day-list">${noDue.map((d) => rowHTML(d)).join('')}</div></details>` : ''}
+        ${doneToday.length ? `<details class="day-details"><summary>Concluídas hoje <span class="count">${doneToday.length}</span></summary><div class="day-list">${doneToday.map((d) => rowHTML(d, { showDue: true })).join('')}</div></details>` : ''}
+      </div>`;
+    if (ui.focusDayAdd === 'view') { ui.focusDayAdd = null; $('#view [data-day-add]')?.focus(); }
   }
 
   /* ---------------------------------------------------------
@@ -704,6 +837,8 @@
     list.forEach((d) => (byDay[d.due] = byDay[d.due] || []).push(d));
     Object.values(byDay).forEach((arr) => arr.sort((a, b) => isDone(a) - isDone(b) || prioOf(a.priority).rank - prioOf(b.priority).rank));
     const noDue = applyFilters(state.demands).filter((d) => !d.due && !isDone(d)).length;
+    const ym = `${m.getFullYear()}-${pad(m.getMonth() + 1)}`;
+    const monthList = list.filter((d) => d.due.slice(0, 7) === ym);
 
     const t = todayStr();
     let cells = '';
@@ -713,11 +848,16 @@
       const evs = byDay[ds] || [];
       const max = 3;
       cells += `
-        <div class="cal-day ${day.getMonth() !== m.getMonth() ? 'other' : ''} ${ds === t ? 'today' : ''}" data-action="cal-day" data-date="${ds}" title="Clique para criar uma demanda em ${fmtBR(ds)}">
-          <span class="cal-num">${day.getDate()}</span>
+        <div class="cal-day ${day.getMonth() !== m.getMonth() ? 'other' : ''} ${ds === t ? 'today' : ''} ${evs.some(isOverdue) ? 'has-overdue' : ''}" data-action="open-day" data-date="${ds}" title="Abrir ${fmtBR(ds)}">
+          <div class="cal-day-top">
+            <span class="cal-num">${day.getDate()}</span>
+            ${evs.length ? `<span class="cal-count">${evs.filter((d) => !isDone(d)).length || '✓'}</span>` : ''}
+            <button class="cal-add" data-action="cal-new" data-date="${ds}" title="Nova demanda em ${fmtBR(ds)}">${ico('plus')}</button>
+          </div>
           ${evs.slice(0, max).map((d) => {
             const c = clientOf(d.clientId); const color = c ? c.color : 'var(--border-strong)';
-            return `<div class="cal-ev ${isDone(d) ? 'done' : ''}" style="border-color:${esc(color)}" data-action="open" data-id="${esc(d.id)}" title="${esc(d.title)}">${esc(d.title)}</div>`;
+            const money = isMoneyType(d.type) && fmtMoney(d.amount) ? `<b style="color:${moneyColor(d.type)}">${d.type === 'pagar' ? '−' : '+'}${fmtMoney(d.amount).replace('R$', '').trim()}</b> ` : '';
+            return `<div class="cal-ev ${isDone(d) ? 'done' : ''} ${isOverdue(d) ? 'late' : ''}" style="border-color:${esc(color)}" data-action="open" data-id="${esc(d.id)}" title="${esc(d.title)}">${money}${esc(d.title)}</div>`;
           }).join('')}
           ${evs.length > max ? `<span class="cal-more">+${evs.length - max} mais</span>` : ''}
         </div>`;
@@ -732,7 +872,10 @@
           <button class="icon-btn" data-action="cal-prev" title="Mês anterior">${ico('chevL')}</button>
           <button class="icon-btn" data-action="cal-next" title="Próximo mês">${ico('chevR')}</button>
           <button class="btn sm" data-action="cal-today">Hoje</button>
-          ${noDue ? `<span style="margin-left:auto;color:var(--text-3);font-size:13px">${noDue} demanda${noDue > 1 ? 's' : ''} sem prazo</span>` : ''}
+          <div class="cal-summary">
+            ${moneyLine(monthList)}
+            <span class="cal-sum-n">${monthList.length} demanda${monthList.length === 1 ? '' : 's'} no mês${noDue ? ` · ${noDue} sem prazo` : ''}</span>
+          </div>
         </div>
         <div class="cal-grid">
           ${WEEKDAYS_SHORT.map((w) => `<div class="cal-dow">${w}</div>`).join('')}
@@ -745,21 +888,73 @@
      11. PAINEL DE EDIÇÃO (DRAWER)
      --------------------------------------------------------- */
   const drawerEl = $('#drawer');
-  const drawerTarget = () => (ui.drawer?.isNew ? ui.drawer.draft : byId(state.demands, ui.drawer?.id));
+  const drawerTarget = () => (ui.drawer?.mode === 'day' ? null : ui.drawer?.isNew ? ui.drawer.draft : byId(state.demands, ui.drawer?.id));
 
-  function openDrawer(id) {
+  function openDrawer(id, { backDate = null } = {}) {
     if (!byId(state.demands, id)) return;
-    ui.drawer = { id, isNew: false };
+    ui.drawer = { id, isNew: false, backDate };
     renderDrawer();
     showDrawer();
   }
 
-  function openNew(overrides) {
+  function openNew(overrides, { backDate = null } = {}) {
     ui.quickAdd = null;
-    ui.drawer = { isNew: true, draft: newDraft(overrides) };
+    ui.drawer = { isNew: true, draft: newDraft(overrides), backDate };
     renderDrawer();
     showDrawer();
     setTimeout(() => $('.title-input', drawerEl)?.focus(), 60);
+  }
+
+  function openDay(date, { focusAdd = false } = {}) {
+    ui.quickAdd = null;
+    ui.drawer = { mode: 'day', date };
+    if (focusAdd) ui.focusDayAdd = 'drawer';
+    renderDrawer();
+    showDrawer();
+  }
+
+  function renderDayPanel() {
+    const date = ui.drawer.date;
+    const list = applyFilters(state.demands).filter((d) => d.due === date).sort(sortForDay);
+    const done = list.filter(isDone).length;
+    const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+    const rel = relDay(date);
+    const late = list.filter(isOverdue).length;
+    const doneHere = date === todayStr()
+      ? applyFilters(state.demands).filter((d) => isDone(d) && d.due !== date && (d.completedAt || '').slice(0, 10) === date)
+      : [];
+
+    drawerEl.innerHTML = `
+      <div class="drawer-head">
+        <button class="icon-btn" data-action="day-shift" data-n="-1" title="Dia anterior">${ico('chevL')}</button>
+        <button class="icon-btn" data-action="day-shift" data-n="1" title="Próximo dia">${ico('chevR')}</button>
+        <button class="btn sm ghost" data-action="day-today" ${date === todayStr() ? 'disabled' : ''}>Hoje</button>
+        <span style="margin-left:auto"></span>
+        <button class="icon-btn" data-action="close-drawer" title="Fechar (Esc)">${ico('x')}</button>
+      </div>
+      <div class="drawer-body">
+        <div class="day-head">
+          <span class="day-rel ${date === todayStr() ? 'is-today' : ''} ${date < todayStr() ? 'is-past' : ''}">${rel}</span>
+          <h2>${fmtLong(date)}</h2>
+        </div>
+
+        <div class="day-stats">
+          <div class="day-stat"><strong>${list.length}</strong><span>demanda${list.length === 1 ? '' : 's'}</span></div>
+          <div class="day-stat"><strong>${done}</strong><span>concluída${done === 1 ? '' : 's'}</span></div>
+          ${late ? `<div class="day-stat red"><strong>${late}</strong><span>atrasada${late === 1 ? '' : 's'}</span></div>` : ''}
+          <div class="day-progress"><div class="progress" style="max-width:none"><span style="width:${pct}%"></span></div><small>${pct}%</small></div>
+        </div>
+        ${moneyLine(list) ? `<div class="money-line block">${moneyLine(list)}</div>` : ''}
+
+        <label class="day-add big">${ico('plus')}<input type="text" data-day-add="${date}" placeholder="Adicionar demanda para este dia e Enter…" maxlength="200" /></label>
+        <button class="link-btn" data-action="day-new-full" data-date="${date}">ou criar com todos os detalhes (cliente, valor, checklist…)</button>
+
+        <div class="day-list in-panel">
+          ${list.length ? list.map((d) => rowHTML(d)).join('') : `<div class="day-empty big">${ico('calendar')}<strong>Dia livre</strong><span>Nenhuma demanda com prazo neste dia.</span></div>`}
+        </div>
+        ${doneHere.length ? `<div class="section-label" style="margin-top:20px">Também concluídas hoje</div><div class="day-list in-panel">${doneHere.map((d) => rowHTML(d, { showDue: true })).join('')}</div>` : ''}
+      </div>`;
+    if (ui.focusDayAdd === 'drawer') { ui.focusDayAdd = null; $('[data-day-add]', drawerEl)?.focus(); }
   }
 
   function showDrawer() {
@@ -776,6 +971,7 @@
   }
 
   function renderDrawer(focusAddCheck = false) {
+    if (ui.drawer?.mode === 'day') return renderDayPanel();
     const d = drawerTarget();
     if (!d) return closeDrawer();
     const isNew = ui.drawer.isNew;
@@ -787,6 +983,7 @@
 
     drawerEl.innerHTML = `
       <div class="drawer-head">
+        ${ui.drawer.backDate ? `<button class="icon-btn" data-action="back-to-day" title="Voltar para ${esc(fmtBR(ui.drawer.backDate))}">${ico('chevL')}</button>` : ''}
         <span class="saved" id="savedFlag">${isNew ? 'Nova demanda' : `${ico('check')} Salvo automaticamente`}</span>
         ${!isNew ? `
           <button class="icon-btn" data-action="duplicate" title="Duplicar">${ico('copy')}</button>
@@ -909,9 +1106,11 @@
       t.focus(); t.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 250 });
       return;
     }
+    const back = ui.drawer.backDate;
     addDemand(d);
     closeDrawer();
     render();
+    if (back) openDay(back);
     toast('Demanda criada');
   }
 
@@ -932,7 +1131,23 @@
     if (t.dataset.field && t.tagName !== 'TEXTAREA') updateField(t.dataset.field, t.value);
   });
 
+  // "Adicionar para o dia" (painel do dia e visão Hoje)
+  function handleDayAdd(e, where) {
+    const t = e.target;
+    if (!t.dataset.dayAdd || e.key !== 'Enter') return false;
+    e.preventDefault();
+    const title = t.value.trim();
+    if (!title) return true;
+    addDemand(newDraft({ title, due: t.dataset.dayAdd }));
+    ui.focusDayAdd = where;
+    render();
+    toast('Demanda criada');
+    return true;
+  }
+  $('#view').addEventListener('keydown', (e) => handleDayAdd(e, 'view'));
+
   drawerEl.addEventListener('keydown', (e) => {
+    if (handleDayAdd(e, 'drawer')) return;
     const t = e.target;
     if (t.classList.contains('title-input') && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -1117,7 +1332,16 @@
      --------------------------------------------------------- */
   const actions = {
     'new-demand': () => openNew(),
-    open: (el) => { ui.quickAdd = null; openDrawer(el.dataset.id); },
+    open: (el) => {
+      ui.quickAdd = null;
+      openDrawer(el.dataset.id, { backDate: ui.drawer?.mode === 'day' ? ui.drawer.date : null });
+    },
+    'open-day': (el) => openDay(el.dataset.date),
+    'cal-new': (el) => openNew({ due: el.dataset.date }),
+    'day-shift': (el) => { ui.drawer.date = addDays(ui.drawer.date, Number(el.dataset.n)); renderDrawer(); },
+    'day-today': () => { ui.drawer.date = todayStr(); renderDrawer(); },
+    'day-new-full': (el) => openNew({ due: el.dataset.date }, { backDate: el.dataset.date }),
+    'back-to-day': () => openDay(ui.drawer.backDate),
     'close-drawer': () => closeDrawer(),
     'create-demand': () => createFromDrawer(),
     delete: () => deleteDemand(ui.drawer.id),
@@ -1153,7 +1377,7 @@
     'quick-filter': (el) => { ui.filters.quick = ui.filters.quick === el.dataset.id ? '' : el.dataset.id; render(); },
     'clear-filter': (el) => { ui.filters[el.dataset.key] = ''; render(); },
     'clear-filters': () => {
-      ui.filters = { search: '', client: '', assignee: '', type: '', priority: '', quick: '' };
+      ui.filters = emptyFilters();
       $('#searchInput').value = '';
       render();
     },
@@ -1166,7 +1390,7 @@
     'cal-prev': () => { ui.calMonth = new Date(ui.calMonth.getFullYear(), ui.calMonth.getMonth() - 1, 1); renderCalendar(); },
     'cal-next': () => { ui.calMonth = new Date(ui.calMonth.getFullYear(), ui.calMonth.getMonth() + 1, 1); renderCalendar(); },
     'cal-today': () => { const d = new Date(); ui.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); },
-    'cal-day': (el) => openNew({ due: el.dataset.date }),
+
     'toggle-theme': () => {
       state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
       applyTheme(); save(); renderHeader();
@@ -1203,7 +1427,7 @@
     reset: () => {
       if (!confirm('Apagar TODAS as demandas, clientes e equipe? Esta ação não pode ser desfeita.')) return;
       state = { demands: [], clients: [], members: [], settings: state.settings };
-      ui.filters = { search: '', client: '', assignee: '', type: '', priority: '', quick: '' };
+      ui.filters = emptyFilters();
       save(); renderSettings(); render(); toast('Tudo apagado. Bom recomeço!');
     },
     'open-sidebar': () => $('#sidebar').classList.add('open'),
@@ -1284,9 +1508,11 @@
     if (settingsEl.classList.contains('open') || ui.drawer) return;
     if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openNew(); }
     else if (e.key === '/') { e.preventDefault(); $('#searchInput').focus(); }
-    else if (e.key === '1') setView('board');
-    else if (e.key === '2') setView('list');
-    else if (e.key === '3') setView('calendar');
+    else if (e.key === '1') setView('today');
+    else if (e.key === '2') setView('board');
+    else if (e.key === '3') setView('list');
+    else if (e.key === '4') setView('calendar');
+    else if (e.key === 'h' || e.key === 'H') openDay(todayStr());
   });
 
   // dados alterados em outra aba

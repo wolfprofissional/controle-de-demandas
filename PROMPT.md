@@ -99,6 +99,17 @@ Clicar em um indicador filtra as demandas.
     MR Inox + Indústrias Linea (18, R$ 2.000), Dra Paula Campos (22, R$ 400), Lumor Piscinas (24, R$ 420).
 - Novos clientes: Easycred e Open & Co.
 
+## Atualização 3: demandas do dia e painel do dia
+
+- **Visão "Hoje"** (tela inicial, atalho `1`): saudação com resumo, blocos Atrasadas, Hoje (com adicionar rápido),
+  Amanhã, Próximos 7 dias, Sem prazo e Concluídas hoje. Cada bloco mostra o total a receber e a pagar. O menu mostra um
+  contador de pendências do dia (vermelho se houver atrasadas).
+- **Filtro "Prazo"**: hoje, amanhã, próximos 7 dias, este mês, atrasadas, sem prazo.
+- **Painel do dia** ao clicar num dia do calendário: título com data relativa, demandas, concluídas, atrasadas,
+  barra de progresso, valores do dia, lista com checkbox, adicionar rápido, setas para o dia anterior e o próximo,
+  criar com todos os detalhes, e abrir uma demanda com botão de voltar ao dia.
+- **Calendário**: valores nas demandas financeiras, contador por dia, "+" para criar direto e totais do mês.
+
 ## Critérios de qualidade
 
 - Abre e funciona com duplo clique no `index.html`, sem console errors.

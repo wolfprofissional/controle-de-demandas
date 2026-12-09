@@ -8,16 +8,17 @@ App simples, bonito e rápido para controlar as demandas da agência: quem faz o
 
 ## O que ele faz
 
+- **Hoje**: a tela inicial com o que importa no dia: atrasadas, hoje, amanhã e próximos 7 dias, com os valores a receber e a pagar de cada bloco. Dá pra concluir com um clique e adicionar demandas para hoje direto ali.
 - **Quadro (Kanban)**: A fazer → Em produção → Aprovação do cliente → Concluído. Dá pra arrastar e soltar os cards.
 - **Lista**: tabela ordenável, com checkbox para concluir e troca de status direto na linha.
-- **Calendário**: mostra as demandas pelo prazo. Clicar em um dia cria uma demanda com aquele prazo.
+- **Calendário**: mostra as demandas pelo prazo, com os valores e o total a receber e a pagar no mês. Clicar em um dia abre o **painel do dia**: resumo, progresso, valores, lista com checkbox, adicionar rápido, navegar entre dias e criar com todos os detalhes. O **+** no canto do dia cria uma demanda direto.
 - **Painel do topo**: Atrasadas, Vencem hoje, Aguardando aprovação e Concluídas na semana. Clicar em um deles filtra as demandas.
 - **Demandas recorrentes**: marque "Toda semana" ou "Todo mês". Ao concluir, a próxima é criada sozinha, com o prazo seguinte.
 - **Financeiro**: tipos *A pagar* e *A receber*, com campo de valor (aparece no card em vermelho ou verde).
 - **Recorrências da Wolf Pro já cadastradas**: pagamentos (endereço fiscal no dia 5, imposto no dia 20) e os recebimentos mensais de cada cliente. Se excluir alguma sem querer, use **Configurações → Dados → Restaurar**.
 - **Checklist** dentro de cada demanda, com barra de progresso.
 - **Clientes com cor** (filtro na barra lateral) e **equipe** (avatar com iniciais).
-- **Busca e filtros** por responsável, tipo e prioridade.
+- **Busca e filtros** por responsável, tipo, prioridade e **prazo** (hoje, amanhã, próximos 7 dias, este mês, atrasadas, sem prazo).
 - **Salvamento automático**, com opção de **desfazer** ao excluir.
 - **Modo escuro** e layout **responsivo** para celular.
 
@@ -34,7 +35,8 @@ App simples, bonito e rápido para controlar as demandas da agência: quem faz o
 |---|---|
 | `N` | Nova demanda |
 | `/` | Buscar |
-| `1` `2` `3` | Quadro, Lista, Calendário |
+| `1` `2` `3` `4` | Hoje, Quadro, Lista, Calendário |
+| `H` | Abrir o painel de hoje |
 | `Esc` | Fechar painel |
 | `Enter` | Criar ou adicionar item do checklist |
 
