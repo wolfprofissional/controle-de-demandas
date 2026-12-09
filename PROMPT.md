@@ -123,6 +123,17 @@ Clicar em um indicador filtra as demandas.
 - **Listas** de receitas e despesas do mês com checkbox (recebido/pago), botões "+ Receita" e "+ Despesa", e
   ranking de faturamento por cliente. O filtro de cliente da barra lateral também vale aqui.
 
+## Atualização 5: rotinas da operação
+
+- Novas repetições: todo dia, dias úteis, a cada 2 dias e dias da semana (seletor S T Q Q S S D). Rotinas não acumulam
+  atraso (a próxima nunca cai no passado). Recebimentos mensais continuam mês a mês.
+- Novo tipo **Marketplace**.
+- Rotinas padrão: MR Inox e Indústrias Linea (subir 2 produtos no Mercado Livre, todo dia); conferir verba dos clientes
+  nas plataformas (a cada 2 dias, a partir de 09/12); otimizar Meta Ads (seg, qua e sex): Dra Adria Luiza, Refúgio Vet
+  (Dra Greici), Dra Letícia Furbino, Lumor Piscinas, Dra Paula Campos, Lajes Fortes, Corretor Fernando; otimizar Google Ads
+  (quinta): Mundo das Fossas, Fossas BH, Manual das Fossas, MR Inox, Cativar Odontopediatria, Dra Adria Luiza,
+  Refúgio Vet (Dra Greici), Lumor Piscinas, Dra Paula Campos, Lajes Fortes.
+
 ## Critérios de qualidade
 
 - Abre e funciona com duplo clique no `index.html`, sem console errors.

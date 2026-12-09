@@ -13,7 +13,8 @@ App simples, bonito e rápido para controlar as demandas da agência: quem faz o
 - **Lista**: tabela ordenável, com checkbox para concluir e troca de status direto na linha.
 - **Calendário**: mostra as demandas pelo prazo, com os valores e o total a receber e a pagar no mês. Clicar em um dia abre o **painel do dia**: resumo, progresso, valores, lista com checkbox, adicionar rápido, navegar entre dias e criar com todos os detalhes. O **+** no canto do dia cria uma demanda direto.
 - **Painel do topo**: Atrasadas, Vencem hoje, Aguardando aprovação e Concluídas na semana. Clicar em um deles filtra as demandas.
-- **Demandas recorrentes**: marque "Toda semana" ou "Todo mês". Ao concluir, a próxima é criada sozinha, com o prazo seguinte.
+- **Demandas recorrentes**: todo dia, dias úteis, a cada 2 dias, dias específicos da semana (ex.: seg, qua e sex), toda semana ou todo mês. Ao concluir, a próxima é criada sozinha. Rotinas não acumulam atraso: se você concluir uma diária atrasada, a próxima cai hoje ou depois.
+- **Rotinas da Wolf Pro já cadastradas**: Mercado Livre (MR Inox e Indústrias Linea, todo dia), conferir verba nas plataformas (a cada 2 dias), otimização de Meta Ads (seg, qua e sex, 7 clientes) e de Google Ads (toda quinta, 10 clientes).
 - **Financeiro**: tipos *A pagar* e *A receber*, com campo de valor (aparece no card em vermelho ou verde).
 - **Recorrências da Wolf Pro já cadastradas**: pagamentos (endereço fiscal no dia 5, imposto no dia 20) e os recebimentos mensais de cada cliente. Se excluir alguma sem querer, use **Configurações → Dados → Restaurar**.
 - **Checklist** dentro de cada demanda, com barra de progresso.

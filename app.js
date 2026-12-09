@@ -42,6 +42,29 @@
       desc: 'Valor único referente aos dois clientes (MR Inox + Indústrias Linea).' },
     { key: 'rec-paula', title: 'Receber: Dra Paula Campos', type: 'receber', day: 22, amount: 400, client: 'Paula Campos' },
     { key: 'rec-lumor', title: 'Receber: Lumor Piscinas', type: 'receber', day: 24, amount: 420, client: 'Lumor Piscinas' },
+
+    // Rotinas diárias
+    { key: 'ml-mrinox', title: 'MR Inox: subir 2 produtos no Mercado Livre', type: 'marketplace', repeat: 'daily', client: 'MR Inox' },
+    { key: 'ml-linea', title: 'Indústrias Linea: subir 2 produtos no Mercado Livre', type: 'marketplace', repeat: 'daily', client: 'Indústrias Linea' },
+    { key: 'verba-plataformas', title: 'Conferir verba dos clientes nas plataformas', type: 'trafego', repeat: 'every2', priority: 'alta',
+      desc: 'Meta Ads e Google Ads: conferir saldo/verba de todos os clientes.' },
+
+    // Otimização Meta Ads: segunda, quarta e sexta
+    ...[
+      ['Dra Adria Luiza', 'Dra Adria Luiza'], ['Refúgio Vet (Dra Greici)', 'Dra Greici Pereira'], ['Dra Letícia Furbino', 'Dra Letícia Furbino'],
+      ['Lumor Piscinas', 'Lumor Piscinas'], ['Dra Paula Campos', 'Paula Campos'], ['Lajes Fortes', 'Lajes Fortes'], ['Corretor Fernando', 'Corretor Fernando'],
+    ].map(([name, client]) => ({
+      key: `meta-${client}`, title: `Otimizar Meta Ads: ${name}`, type: 'trafego', repeat: 'days', repeatDays: [1, 3, 5], client,
+    })),
+
+    // Otimização Google Ads: toda quinta
+    ...[
+      ['Mundo das Fossas', 'Mundo das Fossas'], ['Fossas BH', 'Fossas BH'], ['Manual das Fossas', 'Manual das Fossas'], ['MR Inox', 'MR Inox'],
+      ['Cativar Odontopediatria', 'Cativar Odontopediatria'], ['Dra Adria Luiza', 'Dra Adria Luiza'], ['Refúgio Vet (Dra Greici)', 'Dra Greici Pereira'],
+      ['Lumor Piscinas', 'Lumor Piscinas'], ['Dra Paula Campos', 'Paula Campos'], ['Lajes Fortes', 'Lajes Fortes'],
+    ].map(([name, client]) => ({
+      key: `google-${client}`, title: `Otimizar Google Ads: ${name}`, type: 'trafego', repeat: 'days', repeatDays: [4], client,
+    })),
   ];
 
   const STATUSES = [
@@ -58,6 +81,7 @@
     { id: 'design', label: 'Design', icon: 'design' },
     { id: 'pagar', label: 'A pagar', icon: 'pagar' },
     { id: 'receber', label: 'A receber', icon: 'receber' },
+    { id: 'marketplace', label: 'Marketplace', icon: 'bag' },
     { id: 'outro', label: 'Outro', icon: 'dots' },
   ];
 
@@ -70,9 +94,15 @@
 
   const REPEATS = [
     { id: 'none', label: 'Não repete' },
+    { id: 'daily', label: 'Todo dia' },
+    { id: 'workdays', label: 'Dias úteis (seg a sex)' },
+    { id: 'every2', label: 'A cada 2 dias' },
+    { id: 'days', label: 'Dias da semana…' },
     { id: 'weekly', label: 'Toda semana' },
     { id: 'monthly', label: 'Todo mês' },
   ];
+  const WEEKDAY_LETTERS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']; // getDay(): 0 = domingo
+  const WEEKDAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
   const PALETTE = ['#5b5bd6', '#e5484d', '#30a46c', '#e2a336', '#3e8ae6', '#8e4ec6', '#d6409f', '#12a594', '#f76b15', '#6e56cf'];
 
@@ -103,6 +133,7 @@
     pagar: '<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>',
     receber: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8.5 12.5L12 16l3.5-3.5"/>',
     money: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>',
+    bag: '<circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M2.5 3.5h2.2l2.5 12h10.6l2.2-8.5H6"/>',
     dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 001 1h8a1 1 0 001-1l1-13M9 7V4h6v3"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h8"/>',
@@ -225,6 +256,43 @@
   }
 
   /** Próxima data (a partir de hoje) que cai no dia X do mês. */
+  /** Próxima data de uma repetição, depois de "from" (exclusive). */
+  function advanceRepeat(from, repeat, days = []) {
+    switch (repeat) {
+      case 'daily': return addDays(from, 1);
+      case 'every2': return addDays(from, 2);
+      case 'weekly': return addDays(from, 7);
+      case 'monthly': return addMonths(from, 1);
+      case 'workdays': days = [1, 2, 3, 4, 5]; // fallthrough
+      case 'days': {
+        const set = days && days.length ? days : [parseDate(from).getDay()];
+        let d = from;
+        for (let i = 0; i < 8; i++) { d = addDays(d, 1); if (set.includes(parseDate(d).getDay())) return d; }
+        return addDays(from, 7);
+      }
+      default: return addDays(from, 1);
+    }
+  }
+
+  /** Primeira data (a partir de hoje, inclusive) de um modelo padrão. */
+  function firstDue(t) {
+    if (t.day) return nextMonthlyDate(t.day);
+    const today = todayStr();
+    if (t.repeat === 'days' || t.repeat === 'workdays') {
+      const set = t.repeat === 'workdays' ? [1, 2, 3, 4, 5] : t.repeatDays;
+      return set.includes(parseDate(today).getDay()) ? today : advanceRepeat(today, t.repeat, set);
+    }
+    return today;
+  }
+
+  function repeatLabel(d) {
+    if (d.repeat === 'days') {
+      const ds = (d.repeatDays || []).slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+      return ds.length ? `Toda ${ds.map((x) => WEEKDAY_NAMES[x]).join(', ')}` : 'Dias da semana';
+    }
+    return byId(REPEATS, d.repeat)?.label || 'Recorrente';
+  }
+
   function nextMonthlyDate(day) {
     const now = new Date();
     const mk = (y, m) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
@@ -252,14 +320,14 @@
 
     const now = new Date().toISOString();
     // da data mais distante para a mais próxima: cada nova entra no topo, então a mais próxima fica em primeiro
-    [...DEFAULT_DEMANDS].sort((a, b) => (nextMonthlyDate(b.day) > nextMonthlyDate(a.day) ? 1 : -1)).forEach((t) => {
+    [...DEFAULT_DEMANDS].sort((a, b) => (firstDue(b) > firstDue(a) ? 1 : -1)).forEach((t) => {
       const exists = s.demands.some((d) => d.status !== 'done' && (d.seedKey === t.key || d.title.trim().toLowerCase() === t.title.toLowerCase()));
       if (exists || (!force && s.settings.seededKeys.includes(t.key))) return;
       const todo = s.demands.filter((d) => d.status === 'todo').map((d) => d.order || 0);
       s.demands.push({
         id: uid(), seedKey: t.key, title: t.title, desc: t.desc || '', clientId: t.client ? findClient(t.client)?.id || '' : '',
-        type: t.type, assignee: '', due: nextMonthlyDate(t.day), priority: t.priority || 'media', status: 'todo',
-        checklist: [], repeat: 'monthly', amount: t.amount ?? '', createdAt: now, completedAt: null,
+        type: t.type, assignee: '', due: firstDue(t), priority: t.priority || 'media', status: 'todo',
+        checklist: [], repeat: t.repeat || 'monthly', repeatDays: t.repeatDays || [], amount: t.amount ?? '', createdAt: now, completedAt: null,
         order: (todo.length ? Math.min(...todo) : 0) - 1,
       });
       if (!s.settings.seededKeys.includes(t.key)) s.settings.seededKeys.push(t.key);
@@ -326,7 +394,12 @@
 
   function createNextRecurring(d) {
     const base = d.due || todayStr();
-    const nextDue = d.repeat === 'weekly' ? addDays(base, 7) : addMonths(base, 1);
+    let nextDue = advanceRepeat(base, d.repeat, d.repeatDays);
+    // rotinas (diárias/semanais) não acumulam atraso: a próxima nunca fica no passado
+    if (d.repeat !== 'monthly') {
+      const t = todayStr();
+      for (let i = 0; i < 400 && nextDue < t; i++) nextDue = advanceRepeat(nextDue, d.repeat, d.repeatDays);
+    }
     const next = {
       ...d,
       id: uid(),
@@ -335,6 +408,7 @@
       completedAt: null,
       createdAt: new Date().toISOString(),
       checklist: d.checklist.map((c) => ({ ...c, id: uid(), done: false })),
+      repeatDays: [...(d.repeatDays || [])],
       order: minOrder('todo') - 1,
     };
     // a anterior deixa de repetir (a "corrente" passa para a nova)
@@ -348,7 +422,7 @@
     return {
       id: uid(), title: '', desc: '', clientId: f.client || '', type: f.type || 'social',
       assignee: f.assignee || '', due: '', priority: f.priority || 'media', status: 'todo',
-      checklist: [], repeat: 'none', amount: '', createdAt: new Date().toISOString(), completedAt: null, order: 0,
+      checklist: [], repeat: 'none', repeatDays: [], amount: '', createdAt: new Date().toISOString(), completedAt: null, order: 0,
       ...overrides,
     };
   }
@@ -567,7 +641,7 @@
           ${dueMeta(d)}
           ${amountMeta(d)}
           ${checklistMeta(d)}
-          ${d.repeat && d.repeat !== 'none' ? `<span class="meta" title="${esc(byId(REPEATS, d.repeat).label)}">${ico('repeat')}</span>` : ''}
+          ${d.repeat && d.repeat !== 'none' ? `<span class="meta" title="${esc(repeatLabel(d))}">${ico('repeat')}</span>` : ''}
           <span class="spacer"></span>
           ${t ? `<span class="meta" title="${esc(t.label)}">${ico(t.icon)}</span>` : ''}
           ${avatar(d.assignee)}
@@ -590,7 +664,7 @@
             ${showDue ? dueMeta(d) : ''}
             ${amountMeta(d)}
             ${checklistMeta(d)}
-            ${d.repeat && d.repeat !== 'none' ? `<span class="meta" title="Recorrente">${ico('repeat')}</span>` : ''}
+            ${d.repeat && d.repeat !== 'none' ? `<span class="meta" title="${esc(repeatLabel(d))}">${ico('repeat')}</span>` : ''}
             ${t ? `<span class="meta" title="${esc(t.label)}">${ico(t.icon)}</span>` : ''}
           </div>
         </div>
@@ -608,7 +682,7 @@
   }
 
   const sortForDay = (a, b) =>
-    isDone(a) - isDone(b) || prioOf(a.priority).rank - prioOf(b.priority).rank || (a.due || '').localeCompare(b.due || '');
+    isDone(a) - isDone(b) || prioOf(a.priority).rank - prioOf(b.priority).rank || (a.due || '').localeCompare(b.due || '') || a.title.localeCompare(b.title, 'pt-BR');
 
   /* ---------------------------------------------------------
      7c. RENDER — HOJE
@@ -1227,6 +1301,11 @@
 
           <div class="prop-label">${ico('repeat')} Repetir</div>
           <div class="prop-field"><select data-field="repeat">${opt(REPEATS, d.repeat || 'none')}</select></div>
+          ${d.repeat === 'days' ? `
+          <div class="prop-label"></div>
+          <div class="prop-field weekday-picker">
+            ${[1, 2, 3, 4, 5, 6, 0].map((w) => `<button type="button" class="wd ${(d.repeatDays || []).includes(w) ? 'on' : ''}" data-action="toggle-weekday" data-w="${w}" title="${WEEKDAY_NAMES[w]}">${WEEKDAY_LETTERS[w]}</button>`).join('')}
+          </div>` : ''}
         </div>
 
         <div class="section-label">Descrição</div>
@@ -1292,6 +1371,13 @@
       return renderDrawer();
     }
 
+    if (field === 'repeat') {
+      d.repeat = value;
+      if (value === 'days' && !(d.repeatDays || []).length) {
+        d.repeatDays = [d.due ? parseDate(d.due).getDay() : new Date().getDay()];
+      }
+      return commitDrawerChange({ rerenderDrawer: true });
+    }
     if (field === 'type') {
       d.type = value;
       return commitDrawerChange({ rerenderDrawer: true });
@@ -1546,6 +1632,14 @@
       openDrawer(el.dataset.id, { backDate: ui.drawer?.mode === 'day' ? ui.drawer.date : null });
     },
     'open-day': (el) => openDay(el.dataset.date),
+    'toggle-weekday': (el) => {
+      const d = drawerTarget(); if (!d) return;
+      const w = Number(el.dataset.w);
+      const set = new Set(d.repeatDays || []);
+      if (set.has(w)) { if (set.size > 1) set.delete(w); } else set.add(w);
+      d.repeatDays = [...set];
+      commitDrawerChange({ rerenderDrawer: true });
+    },
     'fin-prev': () => { ui.finMonth = new Date(ui.finMonth.getFullYear(), ui.finMonth.getMonth() - 1, 1); renderFinance(); },
     'fin-next': () => { ui.finMonth = new Date(ui.finMonth.getFullYear(), ui.finMonth.getMonth() + 1, 1); renderFinance(); },
     'fin-now': () => { const d = new Date(); ui.finMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderFinance(); },
