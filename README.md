@@ -18,6 +18,7 @@ App simples, bonito e rápido para controlar as demandas da agência: quem faz o
 - **Recorrências da Wolf Pro já cadastradas**: pagamentos (endereço fiscal no dia 5, imposto no dia 20) e os recebimentos mensais de cada cliente. Se excluir alguma sem querer, use **Configurações → Dados → Restaurar**.
 - **Checklist** dentro de cada demanda, com barra de progresso.
 - **Clientes com cor** (filtro na barra lateral) e **equipe** (avatar com iniciais).
+- **Financeiro**: faturamento do mês (recebido e a receber), despesas (pago e a pagar), **lucro líquido** e margem, caixa realizado, clientes pagantes, ticket médio, recebimentos atrasados, gráfico dos últimos meses com **projeção** dos próximos (baseada nas recorrências) e faturamento por cliente. Tudo calculado a partir das demandas *A receber* e *A pagar*. Se o imposto estiver sem valor, informe a alíquota do Simples e o app estima.
 - **Busca e filtros** por responsável, tipo, prioridade e **prazo** (hoje, amanhã, próximos 7 dias, este mês, atrasadas, sem prazo).
 - **Salvamento automático**, com opção de **desfazer** ao excluir.
 - **Modo escuro** e layout **responsivo** para celular.
@@ -35,7 +36,7 @@ App simples, bonito e rápido para controlar as demandas da agência: quem faz o
 |---|---|
 | `N` | Nova demanda |
 | `/` | Buscar |
-| `1` `2` `3` `4` | Hoje, Quadro, Lista, Calendário |
+| `1` `2` `3` `4` `5` | Hoje, Quadro, Lista, Calendário, Financeiro |
 | `H` | Abrir o painel de hoje |
 | `Esc` | Fechar painel |
 | `Enter` | Criar ou adicionar item do checklist |

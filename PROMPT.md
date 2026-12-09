@@ -110,6 +110,19 @@ Clicar em um indicador filtra as demandas.
   criar com todos os detalhes, e abrir uma demanda com botão de voltar ao dia.
 - **Calendário**: valores nas demandas financeiras, contador por dia, "+" para criar direto e totais do mês.
 
+## Atualização 4: financeiro da empresa
+
+- Tela **Financeiro** (atalho `5`), mês a mês, calculada a partir das demandas *A receber* e *A pagar*:
+  faturamento (recebido / a receber), despesas (pago / a pagar), **lucro líquido** com margem, caixa realizado
+  (recebido − pago), clientes pagantes, ticket médio e recebimentos atrasados.
+- **Imposto estimado:** se a demanda de imposto está sem valor, usa a alíquota do Simples informada sobre o faturamento
+  do mês anterior (ou do mês atual, se o anterior não tiver dados).
+- **Gráfico:** receita × despesas dos 3 meses anteriores, do mês atual e dos 2 seguintes. Os meses futuros projetam as
+  recorrências mensais. Lucro embaixo de cada mês, tooltip ao passar o mouse e clique para abrir o mês. Cores
+  validadas para daltonismo (índigo × laranja).
+- **Listas** de receitas e despesas do mês com checkbox (recebido/pago), botões "+ Receita" e "+ Despesa", e
+  ranking de faturamento por cliente. O filtro de cliente da barra lateral também vale aqui.
+
 ## Critérios de qualidade
 
 - Abre e funciona com duplo clique no `index.html`, sem console errors.

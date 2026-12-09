@@ -209,6 +209,7 @@
     filters: emptyFilters(),
     quickAdd: null,           // id do status com "adicionar rápido" aberto
     calMonth: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(),
+    finMonth: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(),
     listSort: { key: 'due', dir: 1 },
     drawer: null,             // { id, isNew, draft }
     settingsTab: 'clients',
@@ -420,7 +421,7 @@
   }
 
   function renderHeader() {
-    const titles = { today: 'Hoje', board: 'Quadro', list: 'Lista', calendar: 'Calendário' };
+    const titles = { today: 'Hoje', board: 'Quadro', list: 'Lista', calendar: 'Calendário', finance: 'Financeiro' };
     $('#pageTitle').textContent = titles[state.settings.view];
     const sub = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     $('#pageSub').textContent = sub.charAt(0).toUpperCase() + sub.slice(1);
@@ -499,7 +500,11 @@
 
   function renderView() {
     const v = state.settings.view;
-    if (v === 'today') renderToday();
+    const fin = v === 'finance';
+    $('#stats').style.display = fin ? 'none' : '';
+    $('#filters').style.display = fin ? 'none' : '';
+    if (fin) renderFinance();
+    else if (v === 'today') renderToday();
     else if (v === 'list') renderList();
     else if (v === 'calendar') renderCalendar();
     else renderBoard();
@@ -881,6 +886,210 @@
           ${WEEKDAYS_SHORT.map((w) => `<div class="cal-dow">${w}</div>`).join('')}
           ${cells}
         </div>
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------
+     10b. FINANCEIRO
+     Tudo é calculado a partir das demandas "A receber" e "A pagar".
+     --------------------------------------------------------- */
+  const ymOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+  const ymShift = (ym, n) => { const [y, m] = ym.split('-').map(Number); return ymOf(new Date(y, m - 1 + n, 1)); };
+  const ymLabel = (ym, short = false) => {
+    const [y, m] = ym.split('-').map(Number);
+    const t = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', short ? { month: 'short' } : { month: 'long', year: 'numeric' });
+    return (t.charAt(0).toUpperCase() + t.slice(1)).replace('.', '');
+  };
+  const numAmount = (d) => (d.amount === '' || d.amount == null || !isFinite(Number(d.amount)) ? null : Number(d.amount));
+  const isTaxItem = (d) => d.type === 'pagar' && (d.seedKey === 'pag-imposto' || /imposto|das\b|simples/i.test(d.title));
+  const fmtK = (v) => (Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : fmtMoney(v) || 'R$ 0');
+
+  /** Itens financeiros de um mês. Para meses futuros, projeta as recorrências mensais em aberto. */
+  function financeItems(ym) {
+    const f = ui.filters;
+    const base = state.demands.filter((d) => isMoneyType(d.type) && (!f.client || d.clientId === f.client));
+    const items = base.filter((d) => d.due && d.due.slice(0, 7) === ym).map((d) => ({ d, projected: false }));
+    const nowYm = ymOf(new Date());
+    if (ym > nowYm) {
+      base.filter((d) => !isDone(d) && d.repeat === 'monthly' && d.due && d.due.slice(0, 7) < ym)
+        .forEach((d) => items.push({ d, projected: true }));
+    }
+    return items;
+  }
+
+  function monthRevenue(ym) {
+    return financeItems(ym).reduce((acc, { d }) => acc + (d.type === 'receber' ? numAmount(d) || 0 : 0), 0);
+  }
+
+  /** Resumo do mês: receitas, despesas, imposto estimado, lucro. */
+  function monthFinance(ym) {
+    const items = financeItems(ym);
+    const r = { ym, rec: 0, recDone: 0, recLate: 0, pag: 0, pagDone: 0, taxEst: 0, taxPending: 0, projected: false, items };
+    const rate = Number(state.settings.taxRate) || 0;
+    items.forEach(({ d, projected }) => {
+      if (projected) r.projected = true;
+      let v = numAmount(d);
+      if (v == null && isTaxItem(d)) {
+        if (!rate) { r.taxPending++; return; }
+        const prev = monthRevenue(ymShift(ym, -1));
+        v = Math.round(((prev || monthRevenue(ym)) * rate) / 100 * 100) / 100;
+        r.taxEst += v;
+      }
+      if (v == null) return;
+      const done = !projected && isDone(d);
+      if (d.type === 'receber') { r.rec += v; if (done) r.recDone += v; if (!projected && isOverdue(d)) r.recLate += v; }
+      else { r.pag += v; if (done) r.pagDone += v; }
+    });
+    r.profit = r.rec - r.pag;
+    r.cash = r.recDone - r.pagDone;
+    r.margin = r.rec ? (r.profit / r.rec) * 100 : 0;
+    return r;
+  }
+
+  function finChart(months) {
+    const W = 720, H = 250, top = 16, bottom = 58, left = 64, right = 8;
+    const ph = H - top - bottom, pw = W - left - right;
+    const max = Math.max(1, ...months.flatMap((m) => [m.rec, m.pag]));
+    const step = (() => { const raw = max / 4; const mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw); })();
+    const yMax = step * 4;
+    const y = (v) => top + ph - (v / yMax) * ph;
+    const gw = pw / months.length, bw = Math.min(26, gw / 3.2), gap = 2;
+    const bar = (x, v, cls, tip) => {
+      if (v <= 0) return `<rect class="hit" x="${x - 4}" y="${top}" width="${bw + 8}" height="${ph}" data-tip="${esc(tip)}"/>`;
+      const h = Math.max(2, y(0) - y(v)), yy = y(v), r = Math.min(4, h);
+      return `<path class="${cls}" d="M${x},${yy + h} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + bw - r} Q${x + bw},${yy} ${x + bw},${yy + r} V${yy + h} Z"/>
+        <rect class="hit" x="${x - 4}" y="${top}" width="${bw + 8}" height="${ph}" data-tip="${esc(tip)}"/>`;
+    };
+    let g = '';
+    for (let i = 0; i <= 4; i++) {
+      const v = step * i, yy = y(v);
+      g += `<line class="grid ${i === 0 ? 'base' : ''}" x1="${left}" x2="${W - right}" y1="${yy}" y2="${yy}"/><text class="ax" x="${left - 8}" y="${yy + 4}" text-anchor="end">${fmtK(v)}</text>`;
+    }
+    const sel = ymOf(ui.finMonth);
+    months.forEach((m, i) => {
+      const cx = left + gw * i + gw / 2;
+      const x1 = cx - bw - gap / 2, x2 = cx + gap / 2;
+      const proj = m.projected ? ' proj' : '';
+      const tipBase = `${ymLabel(m.ym)}${m.projected ? ' (projeção)' : ''}`;
+      g += `<g class="mgroup ${m.ym === sel ? 'sel' : ''}" data-action="fin-goto" data-ym="${m.ym}">`;
+      if (m.ym === sel) g += `<rect class="selbg" x="${left + gw * i + 4}" y="${top - 6}" width="${gw - 8}" height="${H - top - 8}" rx="8"/>`;
+      g += bar(x1, m.rec, 'b-rec' + proj, `${tipBase} · Receita ${fmtMoney(m.rec) || 'R$ 0'} · Lucro ${fmtMoney(m.profit) || 'R$ 0'}`);
+      g += bar(x2, m.pag, 'b-pag' + proj, `${tipBase} · Despesas ${fmtMoney(m.pag) || 'R$ 0'} · Lucro ${fmtMoney(m.profit) || 'R$ 0'}`);
+      g += `<text class="mx ${m.ym === sel ? 'strong' : ''}" x="${cx}" y="${H - bottom + 20}" text-anchor="middle">${ymLabel(m.ym, true)}${m.projected ? '*' : ''}</text>`;
+      g += `<text class="mp ${m.profit < 0 ? 'neg' : ''}" x="${cx}" y="${H - bottom + 38}" text-anchor="middle">${m.rec || m.pag ? fmtK(m.profit) : '—'}</text>`;
+      g += `</g>`;
+    });
+    return `<svg class="fin-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Receita e despesas por mês">
+      ${g}<text class="ax" x="${left - 8}" y="${H - bottom + 38}" text-anchor="end">Lucro</text></svg>`;
+  }
+
+  function renderFinance() {
+    const ym = ymOf(ui.finMonth);
+    const nowYm = ymOf(new Date());
+    const m = monthFinance(ym);
+    const months = [-3, -2, -1, 0, 1, 2].map((n) => monthFinance(ymShift(ym, n)));
+    const recItems = m.items.filter((x) => x.d.type === 'receber' && !x.projected).map((x) => x.d).sort((a, b) => a.due.localeCompare(b.due));
+    const pagItems = m.items.filter((x) => x.d.type === 'pagar' && !x.projected).map((x) => x.d).sort((a, b) => a.due.localeCompare(b.due));
+    const projItems = m.items.filter((x) => x.projected).map((x) => x.d);
+    const pctRec = m.rec ? Math.round((m.recDone / m.rec) * 100) : 0;
+    const pctPag = m.pag ? Math.round((m.pagDone / m.pag) * 100) : 0;
+    const payers = new Set(recItems.filter((d) => numAmount(d)).map((d) => d.clientId || d.title));
+    const ticket = payers.size ? m.rec / payers.size : 0;
+
+    // faturamento por cliente
+    const byClient = {};
+    m.items.filter((x) => x.d.type === 'receber').forEach(({ d }) => {
+      const k = d.clientId || '_';
+      byClient[k] = (byClient[k] || 0) + (numAmount(d) || 0);
+    });
+    const ranking = Object.entries(byClient).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const topV = ranking[0]?.[1] || 1;
+    const client = ui.filters.client ? clientOf(ui.filters.client) : null;
+    const isFuture = ym > nowYm;
+
+    const kpi = (cls, label, value, foot, extra = '') => `
+      <div class="kpi ${cls}"><span class="kpi-label">${label}</span><strong class="kpi-value">${value}</strong>${extra}<span class="kpi-foot">${foot}</span></div>`;
+
+    const list = (items, type) => items.length
+      ? items.map((d) => rowHTML(d, { showDue: true })).join('')
+      : `<div class="day-empty">Nenhum lançamento ${type === 'receber' ? 'a receber' : 'a pagar'} neste mês.</div>`;
+
+    $('#view').innerHTML = `
+      <div class="fin">
+        <div class="fin-head">
+          <button class="icon-btn" data-action="fin-prev" title="Mês anterior">${ico('chevL')}</button>
+          <h2>${ymLabel(ym)}</h2>
+          <button class="icon-btn" data-action="fin-next" title="Próximo mês">${ico('chevR')}</button>
+          ${ym !== nowYm ? `<button class="btn sm" data-action="fin-now">Mês atual</button>` : ''}
+          ${client ? `<span class="chip"><span class="dot" style="width:8px;height:8px;border-radius:3px;background:${esc(client.color)}"></span>${esc(client.name)}<button data-action="clear-filter" data-key="client" title="Ver todos">${ico('x')}</button></span>` : ''}
+          <span style="margin-left:auto"></span>
+          <button class="btn sm" data-action="fin-new" data-type="receber">${ico('receber')} Receita</button>
+          <button class="btn sm" data-action="fin-new" data-type="pagar">${ico('pagar')} Despesa</button>
+        </div>
+        ${isFuture ? `<div class="fin-note">${ico('repeat')} Mês futuro: os valores incluem a <strong>projeção</strong> das recorrências mensais.</div>` : ''}
+
+        <div class="kpis">
+          ${kpi('k-rec', 'Faturamento', fmtMoney(m.rec) || 'R$ 0',
+            m.rec ? `${fmtMoney(m.recDone) || 'R$ 0'} recebido · ${fmtMoney(m.rec - m.recDone) || 'R$ 0'} a receber` : 'Sem receitas no mês',
+            m.rec ? `<div class="progress kpi-bar"><span style="width:${pctRec}%;background:var(--chart-rec)"></span></div>` : '')}
+          ${kpi('k-pag', 'Despesas', fmtMoney(m.pag) || 'R$ 0',
+            m.pag ? `${fmtMoney(m.pagDone) || 'R$ 0'} pago · ${fmtMoney(m.pag - m.pagDone) || 'R$ 0'} a pagar` : 'Sem despesas no mês',
+            m.pag ? `<div class="progress kpi-bar"><span style="width:${pctPag}%;background:var(--chart-pag)"></span></div>` : '')}
+          ${kpi(`k-profit ${m.profit < 0 ? 'neg' : ''}`, 'Lucro líquido', fmtMoney(m.profit) || 'R$ 0',
+            m.rec ? `Margem de ${m.margin.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%${m.taxEst ? ' · inclui imposto estimado' : ''}` : 'Receitas − despesas')}
+          ${kpi(`k-cash ${m.cash < 0 ? 'neg' : ''}`, 'Em caixa (realizado)', fmtMoney(m.cash) || 'R$ 0', 'Recebido − pago até agora')}
+        </div>
+
+        <div class="mini-kpis">
+          <span>${ico('user')} <strong>${payers.size}</strong> cliente${payers.size === 1 ? '' : 's'} pagante${payers.size === 1 ? '' : 's'}</span>
+          <span>${ico('money')} Ticket médio <strong>${fmtMoney(ticket) || 'R$ 0'}</strong></span>
+          ${m.recLate ? `<span class="late">${ico('alert')} <strong>${fmtMoney(m.recLate)}</strong> em recebimentos atrasados</span>` : ''}
+          ${m.taxPending ? `<span class="warn">${ico('alert')} Imposto sem valor: preencha na demanda ou defina a alíquota abaixo</span>` : ''}
+          ${m.taxEst ? `<span>${ico('pagar')} Imposto estimado <strong>${fmtMoney(m.taxEst)}</strong> (${esc(String(state.settings.taxRate))}%)</span>` : ''}
+        </div>
+
+        <section class="fin-card">
+          <header class="fin-card-head">
+            <h3>Últimos meses e projeção</h3>
+            <div class="legend">
+              <span><i style="background:var(--chart-rec)"></i>Receita</span>
+              <span><i style="background:var(--chart-pag)"></i>Despesas</span>
+              <span><i class="hatch"></i>Projeção*</span>
+            </div>
+          </header>
+          <div class="fin-chart-wrap">${finChart(months)}</div>
+          <p class="fin-hint">Clique em um mês para ver os detalhes. * Meses futuros projetam as recorrências mensais.</p>
+        </section>
+
+        <div class="fin-grid">
+          <section class="day-section">
+            <header class="day-section-head"><h3>${ico('receber')} Receitas</h3><span class="count">${recItems.length}</span><span class="money-line">${moneyLine(recItems)}</span></header>
+            <div class="day-list">${list(recItems, 'receber')}</div>
+          </section>
+          <section class="day-section">
+            <header class="day-section-head"><h3>${ico('pagar')} Despesas</h3><span class="count">${pagItems.length}</span><span class="money-line">${moneyLine(pagItems)}</span></header>
+            <div class="day-list">${list(pagItems, 'pagar')}</div>
+            <label class="tax-setting">
+              <span>Alíquota do imposto (Simples Nacional)</span>
+              <span class="tax-input"><input type="number" min="0" max="40" step="0.01" id="taxRate" value="${esc(state.settings.taxRate ?? '')}" placeholder="ex.: 6" />%</span>
+              <small>Usada para estimar o imposto quando a demanda do imposto está sem valor (sobre o faturamento do mês anterior).</small>
+            </label>
+          </section>
+        </div>
+
+        ${projItems.length ? `<details class="day-details"><summary>Recorrências projetadas para este mês <span class="count">${projItems.length}</span></summary><div class="day-list">${projItems.map((d) => rowHTML(d, { showDue: true })).join('')}</div></details>` : ''}
+
+        <section class="fin-card">
+          <header class="fin-card-head"><h3>Faturamento por cliente</h3><span class="fin-sub">${ymLabel(ym)}</span></header>
+          ${ranking.length ? `<div class="rank">${ranking.map(([cid, v]) => {
+            const c = clientOf(cid);
+            return `<div class="rank-row" data-tip="${esc(`${c ? c.name : 'Sem cliente'}: ${fmtMoney(v)} (${Math.round((v / (m.rec || 1)) * 100)}% do faturamento)`)}">
+              <span class="rank-name"><span class="dot" style="background:${c ? esc(c.color) : 'var(--border-strong)'}"></span>${esc(c ? c.name : 'Sem cliente')}</span>
+              <span class="rank-track"><span style="width:${Math.max(2, (v / topV) * 100)}%"></span></span>
+              <span class="rank-val">${fmtMoney(v)}</span>
+            </div>`;
+          }).join('')}</div>` : `<div class="day-empty">Nenhuma receita neste mês.</div>`}
+        </section>
       </div>`;
   }
 
@@ -1337,6 +1546,15 @@
       openDrawer(el.dataset.id, { backDate: ui.drawer?.mode === 'day' ? ui.drawer.date : null });
     },
     'open-day': (el) => openDay(el.dataset.date),
+    'fin-prev': () => { ui.finMonth = new Date(ui.finMonth.getFullYear(), ui.finMonth.getMonth() - 1, 1); renderFinance(); },
+    'fin-next': () => { ui.finMonth = new Date(ui.finMonth.getFullYear(), ui.finMonth.getMonth() + 1, 1); renderFinance(); },
+    'fin-now': () => { const d = new Date(); ui.finMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderFinance(); },
+    'fin-goto': (el) => { const [y, mo] = el.dataset.ym.split('-').map(Number); ui.finMonth = new Date(y, mo - 1, 1); renderFinance(); },
+    'fin-new': (el) => {
+      const ym = ymOf(ui.finMonth);
+      const due = ym === ymOf(new Date()) ? todayStr() : `${ym}-01`;
+      openNew({ type: el.dataset.type, due });
+    },
     'cal-new': (el) => openNew({ due: el.dataset.date }),
     'day-shift': (el) => { ui.drawer.date = addDays(ui.drawer.date, Number(el.dataset.n)); renderDrawer(); },
     'day-today': () => { ui.drawer.date = todayStr(); renderDrawer(); },
@@ -1464,6 +1682,27 @@
     }
   });
 
+  // alíquota do imposto (tela Financeiro)
+  $('#view').addEventListener('change', (e) => {
+    if (e.target.id !== 'taxRate') return;
+    const v = e.target.value.trim();
+    state.settings.taxRate = v === '' ? '' : Math.max(0, Math.min(40, Number(v)));
+    save(); renderFinance();
+  });
+
+  // tooltip simples para elementos com data-tip (gráficos)
+  const tipEl = document.createElement('div');
+  tipEl.className = 'tip';
+  document.body.appendChild(tipEl);
+  document.addEventListener('mousemove', (e) => {
+    const t = e.target.closest?.('[data-tip]');
+    if (!t) { tipEl.classList.remove('on'); return; }
+    tipEl.textContent = t.dataset.tip;
+    tipEl.classList.add('on');
+    const x = Math.min(e.clientX + 14, window.innerWidth - tipEl.offsetWidth - 8);
+    tipEl.style.transform = `translate(${x}px, ${e.clientY + 16}px)`;
+  });
+
   // busca
   $('#searchInput').addEventListener('input', (e) => {
     ui.filters.search = e.target.value;
@@ -1512,6 +1751,7 @@
     else if (e.key === '2') setView('board');
     else if (e.key === '3') setView('list');
     else if (e.key === '4') setView('calendar');
+    else if (e.key === '5') setView('finance');
     else if (e.key === 'h' || e.key === 'H') openDay(todayStr());
   });
 
