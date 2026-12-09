@@ -1,0 +1,88 @@
+# Prompt — Controle de Demandas
+
+> Prompt usado para gerar este app. Pode ser reutilizado (ou ajustado) para evoluir o projeto.
+
+---
+
+## Papel
+
+Você é um(a) designer de produto e desenvolvedor(a) front-end sênior, especialista em ferramentas de produtividade
+(referências: Linear, Things 3, Notion, Height). Seu trabalho é entregar um app **lindo, clean e extremamente fácil de usar**.
+
+## Contexto
+
+Uma agência de marketing digital (social media, tráfego pago e criação de sites) precisa controlar as demandas de
+vários clientes ao mesmo tempo. Hoje isso se perde entre WhatsApp, planilhas e memória. A equipe é pequena e não quer
+aprender uma ferramenta complexa: precisa abrir, bater o olho e saber **o que fazer hoje, o que está atrasado e o que
+está esperando o cliente aprovar**.
+
+## Objetivo
+
+Construir um web app de controle de demandas que:
+
+1. Funcione **sem instalação, sem servidor e sem login** — basta abrir o `index.html` ou publicar no GitHub Pages.
+2. Salve tudo automaticamente no navegador (localStorage), com **exportar/importar backup em JSON**.
+3. Seja **zero dependências**: HTML + CSS + JavaScript puro (nada de build, npm ou frameworks).
+
+## Funcionalidades
+
+### Demandas
+Cada demanda tem: título, descrição, cliente, tipo (Social media, Tráfego pago, Site, Design, Outro), responsável,
+prazo, prioridade (Baixa, Média, Alta, Urgente), status, checklist e repetição (Nunca, Semanal, Mensal).
+
+- **Status fixos do fluxo de agência:** A fazer → Em produção → Aprovação do cliente → Concluído.
+- **Demandas recorrentes:** ao concluir uma demanda semanal/mensal, a próxima é criada automaticamente com o prazo
+  seguinte (ideal para relatórios, análises de tráfego e calendários de posts).
+- **Salvamento automático** ao editar — sem botão "salvar".
+- **Excluir com "desfazer"** (toast de 5 segundos).
+
+### Visualizações
+- **Quadro (Kanban):** colunas por status, arrastar e soltar entre colunas e reordenar, "+ Adicionar" rápido no fim de
+  cada coluna (digitar o título e Enter).
+- **Lista:** tabela ordenada por prazo, com checkbox para concluir e troca de status inline.
+- **Calendário:** mês com as demandas nos dias de prazo; clicar em um dia cria demanda já com aquele prazo.
+
+### Painel "bater o olho"
+Faixa de indicadores no topo: **Atrasadas**, **Vencem hoje**, **Aguardando aprovação**, **Concluídas na semana**.
+Clicar em um indicador filtra as demandas.
+
+### Filtros e busca
+- Busca instantânea por título/descrição.
+- Filtro por cliente (na barra lateral), responsável, tipo e prioridade.
+- Botão "Limpar filtros" visível sempre que houver filtro ativo.
+
+### Cadastros (Configurações)
+- **Clientes:** nome + cor (a cor aparece como etiqueta nos cards).
+- **Equipe:** nomes dos responsáveis (aparecem como avatar com iniciais).
+- **Dados:** exportar backup, importar backup, apagar tudo.
+
+### Atalhos
+`N` nova demanda · `/` buscar · `1` `2` `3` trocar visualização · `Esc` fechar painéis.
+
+## Design
+
+- **Estética:** clean, muito espaço em branco, tipografia Inter, cantos arredondados suaves, sombras sutis, sem
+  poluição visual. Cada informação só aparece se ajudar a decidir algo.
+- **Cores:** fundo off-white, superfícies brancas, um único acento (índigo). Cores fortes apenas para sinalizar
+  (atrasado = vermelho, hoje = âmbar, urgente = vermelho).
+- **Modo escuro** com um clique (lembra a preferência).
+- **Card da demanda:** etiqueta do cliente, título, e uma linha de metadados (prazo, checklist, tipo, avatar do
+  responsável). Prazo vencido em vermelho, hoje em âmbar.
+- **Edição em painel lateral** (drawer) que desliza da direita — o quadro continua visível ao fundo.
+- **Responsivo:** no celular a barra lateral vira menu e o quadro rola na horizontal.
+- **Microinterações:** transições de 150–200 ms, hover discreto, feedback visual ao arrastar.
+- **Interface 100% em português do Brasil**, datas no formato brasileiro.
+
+## Entregáveis
+
+- `index.html`, `styles.css`, `app.js` — o app completo.
+- `README.md` — o que é, como usar, como publicar no GitHub Pages, atalhos, backup.
+- Dados de exemplo na primeira abertura (clientes, equipe e demandas fictícias) para o app já nascer "vivo",
+  com opção de apagar tudo.
+
+## Critérios de qualidade
+
+- Abre e funciona com duplo clique no `index.html`, sem console errors.
+- Nenhuma ação importante a mais de 2 cliques de distância.
+- Todo texto do usuário é escapado (sem XSS via título/descrição).
+- Código organizado e comentado em seções, fácil de evoluir.
