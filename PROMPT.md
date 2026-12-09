@@ -134,6 +134,11 @@ Clicar em um indicador filtra as demandas.
   (quinta): Mundo das Fossas, Fossas BH, Manual das Fossas, MR Inox, Cativar Odontopediatria, Dra Adria Luiza,
   Refúgio Vet (Dra Greici), Lumor Piscinas, Dra Paula Campos, Lajes Fortes.
 
+## Atualização 6: relatórios mensais
+
+- Relatório mensal no dia 1 de todo mês (prioridade alta) para: Cativar Odontopediatria, Dra Adria Luiza,
+  Dra Letícia Furbino, Refúgio Vet (Dra Greici), Lajes Fortes, Lumor Piscinas e Dra Paula Campos.
+
 ## Critérios de qualidade
 
 - Abre e funciona com duplo clique no `index.html`, sem console errors.

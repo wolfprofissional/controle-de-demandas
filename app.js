@@ -43,6 +43,15 @@
     { key: 'rec-paula', title: 'Receber: Dra Paula Campos', type: 'receber', day: 22, amount: 400, client: 'Paula Campos' },
     { key: 'rec-lumor', title: 'Receber: Lumor Piscinas', type: 'receber', day: 24, amount: 420, client: 'Lumor Piscinas' },
 
+    // Relatório mensal para o cliente: dia 1 de todo mês
+    ...[
+      ['Cativar Odontopediatria', 'Cativar Odontopediatria'], ['Dra Adria Luiza', 'Dra Adria Luiza'], ['Dra Letícia Furbino', 'Dra Letícia Furbino'],
+      ['Refúgio Vet (Dra Greici)', 'Dra Greici Pereira'], ['Lajes Fortes', 'Lajes Fortes'], ['Lumor Piscinas', 'Lumor Piscinas'], ['Dra Paula Campos', 'Paula Campos'],
+    ].map(([name, client]) => ({
+      key: `relatorio-${client}`, title: `Relatório mensal: ${name}`, type: 'trafego', day: 1, priority: 'alta', client,
+      desc: 'Montar e enviar ao cliente o relatório de resultados do mês anterior.',
+    })),
+
     // Rotinas diárias
     { key: 'ml-mrinox', title: 'MR Inox: subir 2 produtos no Mercado Livre', type: 'marketplace', repeat: 'daily', client: 'MR Inox' },
     { key: 'ml-linea', title: 'Indústrias Linea: subir 2 produtos no Mercado Livre', type: 'marketplace', repeat: 'daily', client: 'Indústrias Linea' },
