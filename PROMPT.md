@@ -89,6 +89,16 @@ Clicar em um indicador filtra as demandas.
 - **Login:** tela de entrada com usuário e senha, "manter conectado" e botão "Sair". A senha nunca aparece no código:
   só um hash PBKDF2 irreversível.
 
+## Atualização 2: financeiro recorrente
+
+- Novos tipos **A pagar** e **A receber**, com campo **Valor (R$)** exibido no card (− vermelho / + verde).
+- Recorrências mensais padrão, criadas uma única vez (respeitando exclusões) e restauráveis em Configurações:
+  - Pagar: endereço fiscal (dia 5, R$ 180) e imposto do mês anterior (dia 20).
+  - Receber: Dra Greici (1, R$ 500), Cativar (10, R$ 500), Dra Adria Luiza (10, R$ 500), Easycred (10, R$ 400),
+    Open & Co. (10, R$ 1.200), Lajes Fortes (14, R$ 400), Dra Letícia Furbino (14, R$ 500),
+    MR Inox + Indústrias Linea (18, R$ 2.000), Dra Paula Campos (22, R$ 400), Lumor Piscinas (24, R$ 420).
+- Novos clientes: Easycred e Open & Co.
+
 ## Critérios de qualidade
 
 - Abre e funciona com duplo clique no `index.html`, sem console errors.

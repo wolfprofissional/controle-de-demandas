@@ -22,7 +22,26 @@
   const DEFAULT_CLIENTS = [
     'MR Inox', 'Cativar Odontopediatria', 'Dra Adria Luiza', 'Dra Greici Pereira', 'Dra Letícia Furbino',
     'Lumor Piscinas', 'Paula Campos', 'Lajes Fortes', 'Corretor Fernando', 'Nutri Bolos', 'Dra. Géssica Carneiro',
-    'Mundo das Fossas', 'Fossas BH', 'Manual das Fossas', 'Jr Tec', 'Indústrias Linea',
+    'Mundo das Fossas', 'Fossas BH', 'Manual das Fossas', 'Jr Tec', 'Indústrias Linea', 'Easycred', 'Open & Co.',
+  ];
+
+  // Recorrências padrão (financeiro). Cada uma tem uma "key" fixa: é adicionada uma única vez,
+  // e se você excluir, ela não volta sozinha (dá pra restaurar em Configurações → Dados).
+  const DEFAULT_DEMANDS = [
+    { key: 'pag-endereco-fiscal', title: 'Pagar endereço fiscal', type: 'pagar', day: 5, amount: 180, priority: 'alta' },
+    { key: 'pag-imposto', title: 'Pagar imposto (ref. mês anterior)', type: 'pagar', day: 20, priority: 'alta',
+      desc: 'Imposto referente ao faturamento do mês anterior.' },
+    { key: 'rec-greici', title: 'Receber: Dra Greici', type: 'receber', day: 1, amount: 500, client: 'Dra Greici Pereira' },
+    { key: 'rec-cativar', title: 'Receber: Cativar Odontopediatria', type: 'receber', day: 10, amount: 500, client: 'Cativar Odontopediatria' },
+    { key: 'rec-adria', title: 'Receber: Dra Adria Luiza', type: 'receber', day: 10, amount: 500, client: 'Dra Adria Luiza' },
+    { key: 'rec-easycred', title: 'Receber: Easycred', type: 'receber', day: 10, amount: 400, client: 'Easycred' },
+    { key: 'rec-openco', title: 'Receber: Open & Co.', type: 'receber', day: 10, amount: 1200, client: 'Open & Co.' },
+    { key: 'rec-lajes', title: 'Receber: Lajes Fortes', type: 'receber', day: 14, amount: 400, client: 'Lajes Fortes' },
+    { key: 'rec-leticia', title: 'Receber: Dra Letícia Furbino', type: 'receber', day: 14, amount: 500, client: 'Dra Letícia Furbino' },
+    { key: 'rec-mrinox-linea', title: 'Receber: MR Inox e Indústrias Linea', type: 'receber', day: 18, amount: 2000, client: 'MR Inox',
+      desc: 'Valor único referente aos dois clientes (MR Inox + Indústrias Linea).' },
+    { key: 'rec-paula', title: 'Receber: Dra Paula Campos', type: 'receber', day: 22, amount: 400, client: 'Paula Campos' },
+    { key: 'rec-lumor', title: 'Receber: Lumor Piscinas', type: 'receber', day: 24, amount: 420, client: 'Lumor Piscinas' },
   ];
 
   const STATUSES = [
@@ -37,6 +56,8 @@
     { id: 'trafego', label: 'Tráfego pago', icon: 'trafego' },
     { id: 'site', label: 'Site', icon: 'site' },
     { id: 'design', label: 'Design', icon: 'design' },
+    { id: 'pagar', label: 'A pagar', icon: 'pagar' },
+    { id: 'receber', label: 'A receber', icon: 'receber' },
     { id: 'outro', label: 'Outro', icon: 'dots' },
   ];
 
@@ -79,6 +100,9 @@
     trafego: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
     site: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
     design: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="2"/>',
+    pagar: '<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>',
+    receber: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8.5 12.5L12 16l3.5-3.5"/>',
+    money: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>',
     dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 001 1h8a1 1 0 001-1l1-13M9 7V4h6v3"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h8"/>',
@@ -119,6 +143,14 @@
   const fmtDateTime = (iso) =>
     new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
 
+  const isMoneyType = (type) => type === 'pagar' || type === 'receber';
+  const fmtMoney = (v) => {
+    const n = Number(v);
+    if (v === '' || v == null || !isFinite(n)) return '';
+    return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  };
+  const moneyColor = (type) => (type === 'pagar' ? 'var(--red)' : 'var(--green)');
+
   const hexToRgba = (hex, a) => {
     const h = hex.replace('#', '');
     const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
@@ -155,12 +187,54 @@
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const s = JSON.parse(raw);
-        return normalize(s);
-      }
+      if (raw) return ensureDefaults(normalize(JSON.parse(raw)));
     } catch (e) { console.warn('Falha ao carregar dados', e); }
-    return sampleData();
+    return ensureDefaults(sampleData());
+  }
+
+  /** Próxima data (a partir de hoje) que cai no dia X do mês. */
+  function nextMonthlyDate(day) {
+    const now = new Date();
+    const mk = (y, m) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
+    let d = mk(now.getFullYear(), now.getMonth());
+    if (toISODate(d) < todayStr()) d = mk(now.getFullYear(), now.getMonth() + 1);
+    return toISODate(d);
+  }
+
+  /**
+   * Garante clientes e recorrências padrão.
+   * force=false: só adiciona o que nunca foi adicionado antes (respeita exclusões).
+   * force=true: readiciona tudo que estiver faltando.
+   */
+  function ensureDefaults(s, { force = false } = {}) {
+    const added = { clients: 0, demands: 0 };
+    s.settings.seededClients = s.settings.seededClients || s.clients.map((c) => c.name);
+    s.settings.seededKeys = s.settings.seededKeys || [];
+    const findClient = (name) => s.clients.find((c) => c.name.trim().toLowerCase() === name.toLowerCase());
+
+    DEFAULT_CLIENTS.forEach((name) => {
+      if (findClient(name) || (!force && s.settings.seededClients.includes(name))) return;
+      s.clients.push({ id: uid(), name, color: PALETTE[s.clients.length % PALETTE.length] });
+      s.settings.seededClients.push(name); added.clients++;
+    });
+
+    const now = new Date().toISOString();
+    // da data mais distante para a mais próxima: cada nova entra no topo, então a mais próxima fica em primeiro
+    [...DEFAULT_DEMANDS].sort((a, b) => (nextMonthlyDate(b.day) > nextMonthlyDate(a.day) ? 1 : -1)).forEach((t) => {
+      const exists = s.demands.some((d) => d.status !== 'done' && (d.seedKey === t.key || d.title.trim().toLowerCase() === t.title.toLowerCase()));
+      if (exists || (!force && s.settings.seededKeys.includes(t.key))) return;
+      const todo = s.demands.filter((d) => d.status === 'todo').map((d) => d.order || 0);
+      s.demands.push({
+        id: uid(), seedKey: t.key, title: t.title, desc: t.desc || '', clientId: t.client ? findClient(t.client)?.id || '' : '',
+        type: t.type, assignee: '', due: nextMonthlyDate(t.day), priority: t.priority || 'media', status: 'todo',
+        checklist: [], repeat: 'monthly', amount: t.amount ?? '', createdAt: now, completedAt: null,
+        order: (todo.length ? Math.min(...todo) : 0) - 1,
+      });
+      if (!s.settings.seededKeys.includes(t.key)) s.settings.seededKeys.push(t.key);
+      added.demands++;
+    });
+    s._added = added;
+    return s;
   }
 
   function normalize(s) {
@@ -173,6 +247,7 @@
   }
 
   function save() {
+    delete state._added;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch (e) { toast('Não foi possível salvar no navegador'); }
   }
@@ -240,7 +315,7 @@
     return {
       id: uid(), title: '', desc: '', clientId: f.client || '', type: f.type || 'social',
       assignee: f.assignee || '', due: '', priority: f.priority || 'media', status: 'todo',
-      checklist: [], repeat: 'none', createdAt: new Date().toISOString(), completedAt: null, order: 0,
+      checklist: [], repeat: 'none', amount: '', createdAt: new Date().toISOString(), completedAt: null, order: 0,
       ...overrides,
     };
   }
@@ -422,6 +497,11 @@
     return `<span class="prio-flag" style="color:${p.color}" title="Prioridade ${p.label}">${ico('flag')}</span>`;
   }
 
+  function amountMeta(d) {
+    if (!isMoneyType(d.type) || !fmtMoney(d.amount)) return '';
+    return `<span class="meta amount" style="color:${moneyColor(d.type)}" title="${d.type === 'pagar' ? 'Valor a pagar' : 'Valor a receber'}">${d.type === 'pagar' ? '−' : '+'} ${fmtMoney(d.amount)}</span>`;
+  }
+
   function cardHTML(d) {
     const t = typeOf(d.type);
     return `
@@ -431,6 +511,7 @@
         <div class="card-title">${esc(d.title)}</div>
         <div class="card-meta">
           ${dueMeta(d)}
+          ${amountMeta(d)}
           ${checklistMeta(d)}
           ${d.repeat && d.repeat !== 'none' ? `<span class="meta" title="${esc(byId(REPEATS, d.repeat).label)}">${ico('repeat')}</span>` : ''}
           <span class="spacer"></span>
@@ -582,7 +663,7 @@
               return `
                 <tr class="${isDone(d) ? 'done' : ''}" data-action="open" data-id="${esc(d.id)}">
                   <td><button class="check ${isDone(d) ? 'on' : ''}" data-action="toggle-done" data-id="${esc(d.id)}" title="${isDone(d) ? 'Reabrir' : 'Concluir'}">${isDone(d) ? ico('check') : ''}</button></td>
-                  <td class="title-cell">${esc(d.title)}${d.desc ? `<span class="sub">${esc(d.desc)}</span>` : ''}</td>
+                  <td class="title-cell">${esc(d.title)}${amountMeta(d) ? ` <span style="margin-left:6px">${amountMeta(d)}</span>` : ''}${d.desc ? `<span class="sub">${esc(d.desc)}</span>` : ''}</td>
                   <td>${clientTag(d.clientId) || '<span style="color:var(--text-3)">—</span>'}</td>
                   <td>${t ? `<span class="meta" style="color:var(--text-2)">${ico(t.icon)} ${esc(t.label)}</span>` : ''}</td>
                   <td>${m ? `<span class="meta" style="color:var(--text-2);gap:8px">${avatar(d.assignee)} ${esc(m.name)}</span>` : '<span style="color:var(--text-3)">—</span>'}</td>
@@ -725,6 +806,10 @@
           <div class="prop-label">${ico('type')} Tipo</div>
           <div class="prop-field"><select data-field="type">${opt(TYPES, d.type)}</select></div>
 
+          ${isMoneyType(d.type) ? `
+          <div class="prop-label">${ico('money')} Valor</div>
+          <div class="prop-field money-field"><span>R$</span><input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00" data-field="amount" value="${esc(d.amount ?? '')}" /></div>` : ''}
+
           <div class="prop-label">${ico('user')} Responsável</div>
           <div class="prop-field"><select data-field="assignee">${opt(state.members, d.assignee, 'name', 'Ninguém')}<option value="__new">+ Nova pessoa…</option></select></div>
 
@@ -801,6 +886,14 @@
       return renderDrawer();
     }
 
+    if (field === 'type') {
+      d.type = value;
+      return commitDrawerChange({ rerenderDrawer: true });
+    }
+    if (field === 'amount') {
+      d.amount = value === '' ? '' : Math.round(Number(value) * 100) / 100;
+      return commitDrawerChange();
+    }
     if (field === 'status' && !ui.drawer.isNew) {
       setStatus(d, value);
       return commitDrawerChange({ rerenderDrawer: true });
@@ -933,7 +1026,7 @@
           </div>
           <div class="data-card">
             <span class="stat-icon" style="background:var(--amber-soft);color:var(--amber)">${ico('sparkle')}</span>
-            <div><strong>Clientes padrão</strong><span>Readiciona os clientes da Wolf Pro que estiverem faltando.</span></div>
+            <div><strong>Padrões da Wolf Pro</strong><span>Readiciona clientes e recorrências (pagamentos e recebimentos) que estiverem faltando.</span></div>
             <button class="btn sm" data-action="restore-clients">Restaurar</button>
           </div>
           <div class="data-card">
@@ -1101,11 +1194,10 @@
     export: () => exportData(),
     import: () => $('#importInput').click(),
     'restore-clients': () => {
-      const have = new Set(state.clients.map((c) => c.name.trim().toLowerCase()));
-      const missing = DEFAULT_CLIENTS.filter((n) => !have.has(n.toLowerCase()));
-      missing.forEach((name) => state.clients.push({ id: uid(), name, color: PALETTE[state.clients.length % PALETTE.length] }));
+      ensureDefaults(state, { force: true });
+      const { clients, demands } = state._added; delete state._added;
       save(); renderSettings(); render();
-      toast(missing.length ? `${missing.length} cliente(s) restaurado(s)` : 'Todos os clientes padrão já estão na lista');
+      toast(clients || demands ? `Restaurado: ${clients} cliente(s) e ${demands} recorrência(s)` : 'Tudo já está na lista');
     },
     logout: () => logout(),
     reset: () => {

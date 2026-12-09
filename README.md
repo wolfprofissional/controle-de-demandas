@@ -13,6 +13,8 @@ App simples, bonito e rápido para controlar as demandas da agência: quem faz o
 - **Calendário**: mostra as demandas pelo prazo. Clicar em um dia cria uma demanda com aquele prazo.
 - **Painel do topo**: Atrasadas, Vencem hoje, Aguardando aprovação e Concluídas na semana. Clicar em um deles filtra as demandas.
 - **Demandas recorrentes**: marque "Toda semana" ou "Todo mês". Ao concluir, a próxima é criada sozinha, com o prazo seguinte.
+- **Financeiro**: tipos *A pagar* e *A receber*, com campo de valor (aparece no card em vermelho ou verde).
+- **Recorrências da Wolf Pro já cadastradas**: pagamentos (endereço fiscal no dia 5, imposto no dia 20) e os recebimentos mensais de cada cliente. Se excluir alguma sem querer, use **Configurações → Dados → Restaurar**.
 - **Checklist** dentro de cada demanda, com barra de progresso.
 - **Clientes com cor** (filtro na barra lateral) e **equipe** (avatar com iniciais).
 - **Busca e filtros** por responsável, tipo e prioridade.

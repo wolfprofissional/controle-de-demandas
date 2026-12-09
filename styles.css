@@ -280,6 +280,10 @@ kbd {
 .meta.overdue { color: var(--red); font-weight: 600; }
 .meta.today { color: var(--amber); font-weight: 600; }
 .meta.all-done { color: var(--green); }
+.meta.amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+.money-field { display: flex; align-items: center; gap: 2px; }
+.money-field span { color: var(--text-3); font-size: 13px; padding-left: 10px; }
+.money-field input { padding-left: 4px !important; }
 .prio-flag { margin-left: auto; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
